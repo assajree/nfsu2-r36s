@@ -350,7 +350,30 @@ gfx_scan_status() {
         v="$(read_cfg_key NFSU2_TRAFFIC_MAX_MODELS)"; [ -n "$v" ] && CURRENT_TRAF_MODELS="$v"
         v="$(read_cfg_key NFSU2_AI_LOD_PX)";          [ -n "$v" ] && CURRENT_AI_LOD_PX="$v"
         v="$(read_cfg_key NFSU2_PLAYER_LOD_PX)";      [ -n "$v" ] && CURRENT_PLR_LOD_PX="$v"
+        v="$(read_cfg_key NFSU2_PARTICLES_PRESET)";   CURRENT_PART_PRESET="${v:-auto}"
+        v="$(read_cfg_key NFSU2_PARTICLES_DENSITY)";  CURRENT_PART_DENSITY="${v}"
+        v="$(read_cfg_key NFSU2_PARTICLES_MAX_FRAME)"; CURRENT_PART_MAX="${v}"
+        v="$(read_cfg_key NFSU2_PARTICLES_MAX_QUADS)"; CURRENT_PART_QUADS="${v}"
+        v="$(read_cfg_key NFSU2_PARTICLES_BATCH)";     CURRENT_PART_BATCH="${v:-2}"
+        v="$(read_cfg_key NFSU2_PARTICLES_SCALE)";     CURRENT_PART_SCALE="${v:-100}"
+        v="$(read_cfg_key NFSU2_PARTICLES_STYLE)";     CURRENT_PART_STYLE="${v:-soft}"
+        v="$(read_cfg_key NFSU2_PARTICLES_ALPHA)";     CURRENT_PART_ALPHA="${v}"
+        v="$(read_cfg_key NFSU2_PARTICLES_NEAR_CULL)"; CURRENT_PART_NEAR="${v}"
+        v="$(read_cfg_key NFSU2_PARTICLES_OPAQUE)";    CURRENT_PART_OPAQUE="${v}"
+        v="$(read_cfg_key NFSU2_PARTICLES_RAIN)";     CURRENT_PART_RAIN="${v}"
+        v="$(read_cfg_key NFSU2_PARTICLES_PRIORITY)"; CURRENT_PART_PRIO="${v}"
+        v="$(read_cfg_key NFSU2_PARTICLES_ALWAYSON)"; CURRENT_PART_ALWAYS="${v}"
+        v="$(read_cfg_key NFSU2_VBO_STREAM)";         CURRENT_VBO_STREAM="${v:-2}"
     fi
+    case "$CURRENT_PART_PRESET" in
+        off)    PART_LABEL="Off" ;;
+        low)    PART_LABEL="Low (35%, max 8)" ;;
+        medium) PART_LABEL="Medium (60%, max 16)" ;;
+        high)   PART_LABEL="High (80%, max 32)" ;;
+        full)   PART_LABEL="Full (100%)" ;;
+        custom) PART_LABEL="Custom" ;;
+        *)      PART_LABEL="Auto" ;;
+    esac
 
     case "$CURRENT_GFX" in
         potato_3)    GFX_LABEL="Potato" ;;
@@ -1018,6 +1041,326 @@ do_select_car_detail() {
 }
 
 
+menu_particles() {
+    local LAST="Preset"
+    while true; do
+        gfx_scan_status
+        local p_dens="${CURRENT_PART_DENSITY:-preset}"
+        local p_max="${CURRENT_PART_MAX:-preset}"
+        local p_quads="${CURRENT_PART_QUADS:-preset}"
+        local p_batch="Pass (0)"
+        case "$CURRENT_PART_BATCH" in
+            1) p_batch="Adj Coalesce (1)" ;;
+            2) p_batch="Sort+Merge (2)" ;;
+        esac
+        local p_scale="${CURRENT_PART_SCALE:-100}%"
+        local p_style="Soft (default)"
+        case "$CURRENT_PART_STYLE" in
+            dense)      p_style="Dense (150%, 1.5m)" ;;
+            opaque_ps1) p_style="Opaque PS1 (150%, 1.5m)" ;;
+            custom)     p_style="Custom" ;;
+        esac
+        local p_alpha="${CURRENT_PART_ALPHA:-style}"
+        [ -n "$CURRENT_PART_ALPHA" ] && p_alpha="${CURRENT_PART_ALPHA}%"
+        local p_near="${CURRENT_PART_NEAR:-style}"
+        [ -n "$CURRENT_PART_NEAR" ] && p_near="${CURRENT_PART_NEAR}m"
+        local p_opq="${CURRENT_PART_OPAQUE:-style}"
+        if [ -n "$CURRENT_PART_OPAQUE" ]; then
+            if [ "$CURRENT_PART_OPAQUE" = "0" ]; then p_opq="Off"; else p_opq="On (${CURRENT_PART_OPAQUE})"; fi
+        fi
+        local p_rain="${CURRENT_PART_RAIN:-preset}"
+        [ "$p_rain" = "1" ] && p_rain="On"
+        [ "$p_rain" = "0" ] && p_rain="Off"
+        local p_prio="${CURRENT_PART_PRIO:-preset}"
+        local p_alw="${CURRENT_PART_ALWAYS:-preset}"
+        [ "$p_alw" = "1" ] && p_alw="On"
+        [ "$p_alw" = "0" ] && p_alw="Off"
+        local p_vbo="Ring (2)"
+        case "$CURRENT_VBO_STREAM" in
+            1) p_vbo="Orphan+Map (1)" ;;
+            0) p_vbo="Legacy SubData (0)" ;;
+        esac
+
+        dialog \
+            --backtitle "NFSU2 Settings | Particles | $NFSU2_DIR" \
+            --title "Particle System Settings" \
+            --default-item "$LAST" \
+            --ok-label "Select" \
+            --cancel-label "Back" \
+            --menu "\nTune particle density, cap, rain & GLES VBO streaming:" \
+            22 64 13 \
+            "Preset"           "${PART_LABEL}" \
+            "Smoke Style"      "${p_style}" \
+            "Density %"        "${p_dens}" \
+            "Max / Frame"      "${p_max}" \
+            "Max Quads / f"    "${p_quads}" \
+            "Quad Batch Mode"  "${p_batch}" \
+            "Particle Scale"   "${p_scale}" \
+            "Alpha / Opacity"  "${p_alpha}" \
+            "Near-Cam Cull"    "${p_near}" \
+            "Opaque Smoke"     "${p_opq}" \
+            "Rain Effect"      "${p_rain}" \
+            "Max Priority"     "${p_prio}" \
+            "Always-On Bypass" "${p_alw}" \
+            "VBO Stream Mode"  "${p_vbo}" \
+            "Reset Defaults"   "Clear overrides" \
+            2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+        local RET=$?
+        local CH
+        CH=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+        rm -f "$CHOICE_TMP"
+        if [ $RET -ne 0 ] || [ -z "$CH" ]; then
+            break
+        fi
+        LAST="$CH"
+        local VAL=""
+        case "$CH" in
+            "Preset")
+                dialog --backtitle "NFSU2 Settings" --title "Particle Preset" \
+                    --default-item "$CURRENT_PART_PRESET" --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nSelect particle preset:" 16 60 6 \
+                    "off"    "Off (0% - fastest)" \
+                    "low"    "Low (35%, max 8/f, rain off)" \
+                    "medium" "Medium (60%, max 16/f, rain off)" \
+                    "high"   "High (80%, max 32/f, rain on)" \
+                    "full"   "Full (100%, unlimited, rain on)" \
+                    "custom" "Custom (use overrides below)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    if [ -n "$VAL" ]; then
+                        set_cfg_key "NFSU2_PARTICLES_PRESET" "$VAL"
+                        if [ "$VAL" != "custom" ]; then
+                            del_cfg_key "NFSU2_PARTICLES_DENSITY"
+                            del_cfg_key "NFSU2_PARTICLES_MAX_FRAME"
+                            del_cfg_key "NFSU2_PARTICLES_MAX_QUADS"
+                            del_cfg_key "NFSU2_PARTICLES_RAIN"
+                            del_cfg_key "NFSU2_PARTICLES_PRIORITY"
+                            del_cfg_key "NFSU2_PARTICLES_ALWAYSON"
+                        fi
+                        dialog --backtitle "NFSU2 Settings" --title "Saved" \
+                            --msgbox "\n  [OK] Particle Preset set to: $VAL\n\n  Press A or Enter to continue." \
+                            9 52 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
+                    fi
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Density %")
+                dialog --backtitle "NFSU2 Settings" --title "Particle Density" \
+                    --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nPercentage of emitters kept per frame:" 16 56 7 \
+                    "100" "100% (Full)" "80" "80% (High)" "60" "60% (Medium)" \
+                    "50" "50% (Half)" "35" "35% (Low)" "20" "20% (Minimal)" "0" "0% (None)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_DENSITY" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Max / Frame")
+                dialog --backtitle "NFSU2 Settings" --title "Max Emitters / Frame" \
+                    --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nCap emitters per frame (prevents FPS spikes):" 16 56 7 \
+                    "0" "Unlimited" "64" "64 / frame" "32" "32 / frame" \
+                    "16" "16 / frame" "12" "12 / frame" "8" "8 / frame" "4" "4 / frame" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_MAX_FRAME" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Max Quads / f")
+                dialog --backtitle "NFSU2 Settings" --title "Max Quads / Frame" \
+                    --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nCap particle quad draws (sub_005C0AE0):" 15 56 6 \
+                    "0" "Unlimited" "120" "120 / frame" "80" "80 (High)" \
+                    "48" "48 (Medium)" "24" "24 (Low)" "12" "12 / frame" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_MAX_QUADS" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Quad Batch Mode")
+                dialog --backtitle "NFSU2 Settings" --title "Quad Batch Mode" \
+                    --default-item "$CURRENT_PART_BATCH" --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nCoalesce sub_005C0AE0 particle quad batches:" 13 58 3 \
+                    "0" "Passthrough (default)" \
+                    "1" "Adjacent Coalesce" \
+                    "2" "Sort + Merge (experimental)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_BATCH" "$VAL"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Particle Scale")
+                dialog --backtitle "NFSU2 Settings" --title "Particle Scale" \
+                    --default-item "$CURRENT_PART_SCALE" --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nParticle quad size (% of original):" 16 56 7 \
+                    "75"  "75% (Smaller)" \
+                    "100" "100% (Original)" \
+                    "120" "120% (Slightly bigger)" \
+                    "140" "140% (Clearer)" \
+                    "160" "160% (Large)" \
+                    "200" "200% (Huge - more overdraw)" \
+                    "250" "250% (Max)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_SCALE" "$VAL"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Smoke Style")
+                dialog --backtitle "NFSU2 Settings" --title "Smoke / Overdraw Style" \
+                    --default-item "$CURRENT_PART_STYLE" --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nDoes not override Max Quads (mix freely):" 15 62 4 \
+                    "soft"       "Soft (alpha 100%, near 0m, blend)" \
+                    "dense"      "Dense (alpha 150%, near 1.5m, blend)" \
+                    "opaque_ps1" "Opaque PS1 (alpha 150%, 1.5m, ref 40)" \
+                    "custom"     "Custom (use overrides below)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    if [ -n "$VAL" ]; then
+                        set_cfg_key "NFSU2_PARTICLES_STYLE" "$VAL"
+                        if [ "$VAL" != "custom" ]; then
+                            del_cfg_key "NFSU2_PARTICLES_ALPHA"
+                            del_cfg_key "NFSU2_PARTICLES_NEAR_CULL"
+                            del_cfg_key "NFSU2_PARTICLES_OPAQUE"
+                        fi
+                    fi
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Alpha / Opacity")
+                dialog --backtitle "NFSU2 Settings" --title "Particle Alpha Boost" \
+                    --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nAlpha multiplier (pair with lower Max Quads):" 16 58 6 \
+                    "100" "100% (Original)" \
+                    "125" "125% (Slightly thicker)" \
+                    "150" "150% (Thick)" \
+                    "180" "180% (Very thick)" \
+                    "220" "220% (Dense)" \
+                    "300" "300% (Max solid alpha)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_ALPHA" "$VAL" && set_cfg_key "NFSU2_PARTICLES_STYLE" "custom"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Near-Cam Cull")
+                dialog --backtitle "NFSU2 Settings" --title "Near-Camera Cull" \
+                    --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nDrop huge smoke quads closer than distance:" 15 58 5 \
+                    "0"   "Off (default)" \
+                    "1.5" "1.5 m (lens only, keeps launch smoke)" \
+                    "2.5" "2.5 m (balanced)" \
+                    "3.5" "3.5 m (aggressive)" \
+                    "5.0" "5.0 m (max)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_NEAR_CULL" "$VAL" && set_cfg_key "NFSU2_PARTICLES_STYLE" "custom"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Opaque Smoke")
+                dialog --backtitle "NFSU2 Settings" --title "Opaque Smoke (Alpha Test)" \
+                    --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nReplace smoke alpha-blend with Z-write cutout:" 15 60 5 \
+                    "0"   "Off (soft blended smoke)" \
+                    "25"  "On - Very full (ref 25)" \
+                    "40"  "On - Balanced PS1 (ref 40)" \
+                    "60"  "On - Crisp cutout (ref 60)" \
+                    "90"  "On - Sparse cutout (ref 90)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_OPAQUE" "$VAL" && set_cfg_key "NFSU2_PARTICLES_STYLE" "custom"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Rain Effect")
+                dialog --backtitle "NFSU2 Settings" --title "Rain Effect" \
+                    --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nToggle rain particle pass (sub_0061EEA0):" 12 52 2 \
+                    "1" "On" "0" "Off" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_RAIN" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Max Priority")
+                dialog --backtitle "NFSU2 Settings" --title "Max Emitter Priority" \
+                    --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nAllow emitters up to priority level (0..3):" 14 56 4 \
+                    "3" "3 - All layers" "2" "2 - Skip level 3" \
+                    "1" "1 - High only" "0" "0 - Critical only" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_PRIORITY" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Always-On Bypass")
+                dialog --backtitle "NFSU2 Settings" --title "Always-On Bypass" \
+                    --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nAllow critical emitters to bypass thinning:" 12 56 2 \
+                    "1" "On (default)" "0" "Off (throttle all)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_ALWAYSON" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "VBO Stream Mode")
+                dialog --backtitle "NFSU2 Settings" --title "GLES VBO Stream Mode" \
+                    --default-item "$CURRENT_VBO_STREAM" --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nDynamic vertex buffer upload path:" 13 58 3 \
+                    "2" "Ring Buffer (fastest, recommended)" \
+                    "1" "Orphan + MapBufferRange" \
+                    "0" "Legacy glBufferSubData" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_VBO_STREAM" "$VAL"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Reset Defaults")
+                del_cfg_key "NFSU2_PARTICLES_PRESET"
+                del_cfg_key "NFSU2_PARTICLES_DENSITY"
+                del_cfg_key "NFSU2_PARTICLES_MAX_FRAME"
+                del_cfg_key "NFSU2_PARTICLES_MAX_QUADS"
+                del_cfg_key "NFSU2_PARTICLES_BATCH"
+                del_cfg_key "NFSU2_PARTICLES_SCALE"
+                del_cfg_key "NFSU2_PARTICLES_STYLE"
+                del_cfg_key "NFSU2_PARTICLES_ALPHA"
+                del_cfg_key "NFSU2_PARTICLES_NEAR_CULL"
+                del_cfg_key "NFSU2_PARTICLES_OPAQUE"
+                del_cfg_key "NFSU2_PARTICLES_RAIN"
+                del_cfg_key "NFSU2_PARTICLES_PRIORITY"
+                del_cfg_key "NFSU2_PARTICLES_ALWAYSON"
+                del_cfg_key "NFSU2_VBO_STREAM"
+                dialog --backtitle "NFSU2 Settings" --title "Reset" \
+                    --msgbox "\n  [OK] Particle overrides cleared.\n\n  Press A or Enter to continue." \
+                    9 50 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
+                ;;
+        esac
+    done
+}
+
 menu_graphic() {
     local LAST_CHOICE="Graphics Profile"
     while true; do
@@ -1030,7 +1373,7 @@ menu_graphic() {
             --ok-label "Select" \
             --cancel-label "Back" \
             --menu "\nRuntime-only settings (in-game Display options save automatically):" \
-            19 62 9 \
+            20 62 10 \
             "Graphics Profile"   "${GFX_LABEL}" \
             "Resolution"         "${SCALE_LABEL}" \
             "FPS Limit"          "${CURRENT_FPS} FPS" \
@@ -1040,6 +1383,7 @@ menu_graphic() {
             "Player Car Detail"  "${PLR_DETAIL_LABEL}" \
             "AI Racer Detail"    "${AI_DETAIL_LABEL}" \
             "Traffic Car Detail" "${TRAF_DETAIL_LABEL}" \
+            "Particle System"    "${PART_LABEL}" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local RET=$?
@@ -1063,6 +1407,7 @@ menu_graphic() {
             "Player Car Detail")  do_select_car_detail "player" ;;
             "AI Racer Detail")    do_select_car_detail "ai" ;;
             "Traffic Car Detail") do_select_car_detail "traffic" ;;
+            "Particle System")    menu_particles ;;
         esac
     done
 }

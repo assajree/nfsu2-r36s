@@ -23,7 +23,11 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
 * On the active `develop` branch with `hud_half.c` car-detail wraps (`sub_0048AC80`, `sub_00616060`, `sub_00620860`), use `GUEST_DIR=/work/guest-v10-cardetail` and `OUT=/work/host-v10-cardetail` (`/work/guest-v10` lacks those renamed `*_orig` symbols and fails at link time).
 * When linking the `develop` branch against a copy of `/work/guest-v10`, copy `recomp_0017.o` and `recomp_0022.o` from `/work/guest-v10-develop` (otherwise `ld` fails on duplicate/undefined `sub_0050CEF0` / `sub_005535F0`).
 * When deploying a freshly relinked `nfsu2-v10.aarch64` for end-user play (outside clean upstream performance PRs), copy it to `ports/nfsu2/nfsu2.aarch64.v10` and apply all 4 downstream patchers (`patch_subtitles.py`, `patch_video.py`, `patch_gps.py`, `patch_attract.py`), then `--verify`. Instruction-sequence patchers on relinked binaries must mask PC-relative `adrp`/`add` relocation immediates (e.g., `patch_video.py` Patch 5A masks `words 15, 16, 37, 38` in `sub_006FFAA7`) because every relink shifts `.bss`/`.data` offsets.
-* When adding new launch env vars (`nfsu2.cfg` / `NFSU2_REGISTRY`), keep `ports/NFSU2.sh`, `source/nfsu2-recompiled-r36s/ports/r36s/package/NFSU2.sh`, and `tools/nfsu2_thai/NFSU2_Graphics.sh` aligned so user TUI toggles remain consistent with launcher exports.
+* When adding new launch env vars (`nfsu2.cfg` / `NFSU2_REGISTRY`), keep `ports/NFSU2.sh`, `source/nfsu2-recompiled-r36s/ports/r36s/package/NFSU2.sh`, and `tools/nfsu2_thai/NFSU2_Settings.sh` aligned so user TUI toggles remain consistent with launcher exports.
+* **Single-File Guest Re-Wrap Gotchas:**
+  * When cloning a cached guest dir via `cp -al`, always `rm -f` destination `.wrap.c` and `.o` **before** `cp`/`sed -i` so hardlinked source directories remain intact.
+  * `.flags` in `/work/guest-v10-*` **already starts with `aarch64-linux-gnu-gcc`**. Invoke `$FLAGS -c <file> -o <out>` directly — never prefix with `$CC`.
+* **Develop Branch Patchers:** On relinked `develop` builds (which already wrap `sub_0050CEF0` / `sub_005535F0` natively), do not run `patch_subtitles.py` (it fails to locate the lifted branch); deploy `nfsu2-v10.aarch64` directly.
 * When committing in `source/nfsu2-recompiled-r36s`, if `git commit` reports `Author identity unknown`, read the branch author via `git log -n 1 --format="%an <%ae>"` and pass `-c user.name=... -c user.email=...`.
 
 ## 2a. Frame-Rate Cap & VP6 Intro Invariant (`guest_runtime.cpp` / `widescreen.c`)
@@ -64,7 +68,7 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
   * Filtering `sub_005C5600` to 1 model for close-up AI racers fails because `idx=0` at LOD A is `BASE`/interior/roof cage (`solids=10..11`), while exterior body panels follow at `idx=1..4` and wheels at `idx=8..13`.
   * Wrap `sub_0048AC80` (`recomp_0009.c`), call `sub_0048AC80_orig()` first (preserves behind-camera culling `g_eax == 0`), and clamp `g_eax` to `NFSU2_AI_LOD_PX` (e.g. `15`) only when rendering an AI racer. This forces the car's own low-poly mesh with all 4 wheels intact (`23` → `0.3–0.6` models/AI car, **28.5–29.6 FPS** in URL Race on R36H).
 * **TUI & Visual Notes:**
-  * `NFSU2_Graphics.sh` deploys flat to `/roms/tools/NFSU2_Graphics.sh` on R36H.
+  * `NFSU2_Settings.sh` deploys flat to `/roms/tools/NFSU2_Settings.sh` on R36H.
   * **Potato Building LOD & Fog Coupling (`native_scene.c` / `world_cull.c`):** For `NFSU2_POTATO > 0`, reuse `d2` from `pixelSize(..., double* outD2)` (no extra `sqrt()` or `dx/dy/dz` math) and select `info + 0x34` (with `0x38` fallback) when `d2 <= (D + rad)^2`, else `info + 0x38`. Update `D = effDist * 0.60f` once per `sceneWalk()` (matches the `0.60 * effDist` fog fade-in in `d3d9_gles_shaders.h`; supports `NFSU2_POTATO_NEAR_DIST` override and `{0, 80, 55, 35}` fallback when `effDist <= 0`). Keep `world_cull.c` auto-scale smoothed (`minDist = 80.0f`, shrink `0.985f`, grow `1.01f`) to prevent fog breathing. Verified at **28.2–29.6 FPS** on R36H.
 * **Player Car LOD, Combined Hotkey & OSD Toast (`hud_half.c` / `main.cpp` / `d3d9_gles.cpp`):**
   * `NFSU2_PLAYER_LOD_PX` uses the same `sub_0048AC80` clamp as `NFSU2_AI_LOD_PX` via `g_inPlayerCarRender`, strictly gated on `GameFlowState == 6 && nfsGuestDriving()` (Garage/Customization/Frontend stay `FULL`). Default is `0` across all presets.
@@ -73,6 +77,20 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
 * **60 FPS Cap Benchmark & Physics Note (URL Race, 1 Player + 5 AI, `potato_1`, `Traffic=6`):**
   * Close AI: `Full/Full` = `40.1–41.7 FPS` (`445–453` draws/f), `30px/15px` = `36.4–41.9 FPS`, `60px/15px` = `42.6–46.4 FPS`, `15px/15px` = **`47.4–49.6 FPS`** (`313–331` draws/f, **+7.5–8.5 FPS**). Only `15px` drops AI models down to `0.3–0.6`/car.
   * Running with `NFSU2_FPS=60` can trigger occasional AI physics launch/rocket glitches; keep `NFSU2_FPS=30` for normal gameplay.
+
+## 2f. Dynamic VBO Ring Buffer & Particle Quad Batcher Invariants (`d3d9_gles` / `hud_half.c`)
+
+* **Mali-G31 `D3DLOCK_DISCARD` Churn (`d3d9_gles_resources.h` / `d3d9_gles.cpp`):**
+  * 100% of NFSU2 dynamic VB updates (`30–100/f`, writing `~180 B` into the `96,240`-byte quad VB `0x0086B7A4`) pass `D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK` (`0x2800`).
+  * Keep `NFSU2_VBO_STREAM=2` (default: 256 KB `GL_STREAM_DRAW` ring bump-allocator using `glMapBufferRange(GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT)`, 64-byte aligned cursor, bypassing the static VAO cache for `isRingStreamed()` buffers) to eliminate `glBufferData(NULL)` orphan churn (`82–100/f` → `0/f`, `bridge` wait `6–16 ms` → `0.30–0.52 ms`).
+  * `NFSU2_VBO_STREAM=0` falls back to legacy `glBufferSubData`; `=1` uses per-unlock orphan + map.
+* **Particle Emit vs. Quad Draw Path (`hud_half.c`, `v10`):**
+  * `sub_00491E10` (`recomp_0009.c`, `ret 0xc`): main particle emitter (`spec = [emitter+0x1C]`, priority `int8 [spec+0x1F]` `0..3`, alwaysOn `uint8 [spec+0x21]`).
+  * `sub_0061EEA0` (`recomp_0034_part_001.c`, `ret`): rain render pass (`NFSU2_PARTICLES_RAIN`).
+  * `sub_005C0AE0` (`recomp_0029.c`, `cdecl`, 21+ inlined callers at `0x0048C620`, struct `0x58` bytes: `tex=[q+0]`, `fx=[q+4]`) + `sub_005CDE20` (`recomp_0029.c`, flush): billboard/particle quad batcher (`0x0086B7A4`, `maxQuads=1000`, stride `0x18`).
+  * Even when `uniq_texfx` is only `0.9–2.8`, the engine flushes `23–29/f`. Use `NFSU2_PARTICLES_BATCH=2` (default in `NFSU2.sh` / `package/NFSU2.sh`, `0` in raw `hud_half.c`) for stable `(fx, tex)` sort+merge replay (`flushes 28.7 → 1.0`, `dyn VB 30 → 2`, **+13 FPS** on `frame=2760` bursts: `16.7 → 29.9 FPS`).
+  * Per-profile defaults in `NFSU2.sh` when `NFSU2_PARTICLES_PRESET` is unset: `potato_3=off`, `potato_2=low`, `potato_1=medium`, `performance=medium`, `balanced=high`, `quality=full`.
+* **Diagnostic Flag:** `NFSU2_PARTICLES_LOG=1` prints `calls/kept/skip_dens/skip_cap/skip_prio/rain_skip | quads: calls/kept/skip/flushes/adj_same/uniq_texfx` every 120 frames. Remove from `nfsu2.cfg` after testing.
 
 ## 2. Bit-Exact Native C Porting from Lifted Code (`native_scene.c` / `native_math.c` / `world_cull.c` / `fx_cache.c`)
 
@@ -110,6 +128,7 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
    - If playOS is freshly flashed/reinstalled or `ssh r36h` fails, run `python3 /mnt/d/r36h/nfsu2/setup_playos_net.py` once to auto-discover the device and re-apply all network/SSH settings.
 2. **Deploy & Verify via `scp` / `ssh r36h`:**
    - Back up `/roms/ports/nfsu2/nfsu2.aarch64.v10` to `.bak_stock` once before overwriting both `nfsu2.aarch64.v10` and `nfsu2.aarch64`.
+   - **Fast Wi-Fi Binary Transfer:** Prefer `gzip -1 -c ports/nfsu2/nfsu2.aarch64.v10 | ssh r36h 'gunzip > /roms/ports/nfsu2/nfsu2.aarch64.v10.new && ...'` (~11s for 84 MB) instead of raw `scp` (which frequently stalls over R36H Wi-Fi).
    - If the game may be running (`ETXTBSY`), upload via `nfsu2.aarch64.v10.new`, `chmod 755`, then atomically `mv -f` to `nfsu2.aarch64.v10` and `cp -f` to `nfsu2.aarch64`.
    - For verification runs, append `export NFSU2_NATIVE_SCENE=2` (check `[NFSU2 SCENE] verify: ... 0 bad`) or `export NFSU2_NATIVE_SETUP=2` (check `[NFSU2 SETUP] verify: ... 0 bad`) to `/roms/ports/nfsu2/nfsu2.cfg`.
    - For timing / A/B runs, append `export NFSU2_SCENE_TIMING=1` or `export NFSU2_SETUP_TIMING=1` (with `NFSU2_NATIVE_SETUP=1` vs `0`) and check `[NFSU2 SCENE] timing` / `[NFSU2 SETUP] timing`.
