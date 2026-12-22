@@ -20,6 +20,7 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
 ```
 
 * If adding a **newly wrapped** lifted function to `WRAP_V10` in `ports/r36s/build_guest_vm.sh`, re-run `build_guest_vm.sh` inside `nfsu2-r36s-build` first so its definition is renamed to `sub_XXXXXXXX_orig`. Functions already in `WRAP_V10` only need the fast relink above.
+* When linking the `develop` branch against a copy of `/work/guest-v10`, copy `recomp_0017.o` and `recomp_0022.o` from `/work/guest-v10-develop` (otherwise `ld` fails on duplicate/undefined `sub_0050CEF0` / `sub_005535F0`).
 * When deploying a freshly relinked `nfsu2-v10.aarch64` for end-user play (outside clean upstream performance PRs), copy it to `ports/nfsu2/nfsu2.aarch64.v10` and apply all 4 downstream patchers (`patch_subtitles.py`, `patch_video.py`, `patch_gps.py`, `patch_attract.py`), then `--verify`. Instruction-sequence patchers on relinked binaries must mask PC-relative `adrp`/`add` relocation immediates (e.g., `patch_video.py` Patch 5A masks `words 15, 16, 37, 38` in `sub_006FFAA7`) because every relink shifts `.bss`/`.data` offsets.
 * When adding new launch env vars (`nfsu2.cfg` / `NFSU2_REGISTRY`), keep `ports/NFSU2.sh`, `source/nfsu2-recompiled-r36s/ports/r36s/package/NFSU2.sh`, and `tools/nfsu2_thai/NFSU2_Graphics.sh` aligned so user TUI toggles remain consistent with launcher exports.
 * When committing in `source/nfsu2-recompiled-r36s`, if `git commit` reports `Author identity unknown`, read the branch author via `git log -n 1 --format="%an <%ae>"` and pass `-c user.name=... -c user.email=...`.
@@ -48,6 +49,20 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
 * **Dump Compiled GLSL Before Speculative Shader Tweaks (`NFSU2_DUMP_SHADERS=1`):** When diagnosing missing lighting, broken reflections, or visual artifacts across all presets (`potato`/`balanced`/`quality`), add `export NFSU2_DUMP_SHADERS=1` temporarily to `/roms/ports/nfsu2/nfsu2.cfg` and inspect the paired `VS` + `PS` GLSL outputs in `log.txt` before rebuilding test toggles (e.g. `NO_RGB565` or `FS_HIGHP`). Remove the export after capturing the log.
 * **Mali-G31 `r13p0` Extension Check:** Even though `strings /usr/lib/aarch64-linux-gnu/libmali.so` contains `GL_EXT_texture_filter_anisotropic`, the live OpenGL ES 3.2 `r13p0` context on R36H does not expose it (`aniso=0.0`). Always verify driver extensions from runtime `[D3D9 GLES] caps:` logs rather than binary string scans.
 * **Potato Mode (`NFSU2_POTATO >= 2`) `GL_TEXTURE_BASE_LEVEL` Exemption (`d3d9_gles.cpp` `applySamplerParams`):** Always exempt both alpha-tested draws (`m_rs[D3DRS_ALPHATESTENABLE] && m_rs[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS`) and projective stages (`stage < kMaxTSS && (m_tss[stage][D3DTSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED) != 0`) from `maxDim=32`/`8` mipmap clamping. Otherwise foliage turns into solid dark rectangles and headlight cones/road reflections vanish. Verified on R36H with `potato_3` (`8px` textures) + `NFSU2_HALF_REFLECT=static` (~28–30 FPS).
+
+## 2e. Non-Player Car Rendering & LOD Invariants (`hud_half.c` / `native_scene.c`)
+
+* **Car Render Dispatch & Classification (`v10`):**
+  * `sub_00631450` walks the `CarRenderConn` doubly-linked list at `0x00890080` (`CarRenderInfo*` at `[conn + 0x554]`). Only apply reductions when `GameFlowState` (`0x008654A4`) is `6` (In-Game/Racing) and `nfsGuestDriving()` is true.
+  * **Player 1/2:** `[conn + 0x18]` equals `M32(0x008900B4)` or `M32(0x008900B8)` — always return level `0`.
+  * **Traffic:** `[ [conn + 0x14] + 0x4 ] == 3` dispatches to `sub_00616060` (`recomp_0034_part_000.c`, ~4–6 models: body + 4 wheels). Use `NFSU2_TRAFFIC_MAX_MODELS=6` (`Optimized`) to keep all 4 wheels intact while disabling shadow/envmap/lighting/headlights (`3` drops the rear-left wheel at some angles with `<0.3 FPS` gain).
+  * **AI Racers:** dispatch to `sub_00620860` (`recomp_0034_part_001.c`, up to ~28 models at LOD A) with `typeId == 2` and `p18 == 0` (URL/Circuit AI also have a non-null `p1c` with stride `0x1F0`). Traffic car assets are **not loaded** in closed-track races (`traf=0`, `MemAvailable ~127 MB`), so dummy-swapping traffic onto AI racers only works in Free Roam.
+* **Prefer `eView::GetPixelSize` Clamping (`sub_0048AC80`) Over `model` Index Filtering:**
+  * Filtering `sub_005C5600` to 1 model for close-up AI racers fails because `idx=0` at LOD A is `BASE`/interior/roof cage (`solids=10..11`), while exterior body panels follow at `idx=1..4` and wheels at `idx=8..13`.
+  * Wrap `sub_0048AC80` (`recomp_0009.c`), call `sub_0048AC80_orig()` first (preserves behind-camera culling `g_eax == 0`), and clamp `g_eax` to `NFSU2_AI_LOD_PX` (e.g. `15`) only when rendering an AI racer. This forces the car's own low-poly mesh with all 4 wheels intact (`23` → `0.3–0.6` models/AI car, **28.5–29.6 FPS** in URL Race on R36H).
+* **TUI & Visual Notes:**
+  * `NFSU2_Graphics.sh` deploys flat to `/roms/tools/NFSU2_Graphics.sh` on R36H.
+  * `NFSU2_POTATO=1` forces `model = M32(info + 0x38)` (far-LOD mesh) in `native_scene.c`, which can cause close buildings to appear see-through/missing walls — unrelated to car-detail hooks.
 
 ## 2. Bit-Exact Native C Porting from Lifted Code (`native_scene.c` / `native_math.c` / `world_cull.c` / `fx_cache.c`)
 

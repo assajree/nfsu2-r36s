@@ -291,16 +291,26 @@ scan_status() {
     CURRENT_SCALE=""
     CURRENT_REFL="0"
     CURRENT_POTATO="default"
+    CURRENT_AI_DETAIL="0"
+    CURRENT_TRAF_DETAIL="0"
+    CURRENT_AI_MODELS="0"
+    CURRENT_TRAF_MODELS="0"
+    CURRENT_AI_LOD_PX="0"
 
     if [ -f "$CFG_FILE" ]; then
         local v
-        v="$(read_cfg_key NFSU2_FPS)";          [ -n "$v" ] && CURRENT_FPS="$v"
-        v="$(read_cfg_key NFSU2_GRAPHICS)";     [ -n "$v" ] && CURRENT_GFX="$v"
-        v="$(read_cfg_key NFSU2_DRAW_DIST)";    [ -n "$v" ] && CURRENT_DIST="$v"
-        v="$(read_cfg_key NFSU2_DRAW_BUDGET)";  [ -n "$v" ] && CURRENT_BUDGET="$v"
-        v="$(read_cfg_key NFSU2_RENDER_SCALE)"; [ -n "$v" ] && CURRENT_SCALE="$v"
-        v="$(read_cfg_key NFSU2_HALF_REFLECT)"; [ -n "$v" ] && CURRENT_REFL="$v"
-        v="$(read_cfg_key NFSU2_POTATO)";       [ -n "$v" ] && CURRENT_POTATO="$v"
+        v="$(read_cfg_key NFSU2_FPS)";                [ -n "$v" ] && CURRENT_FPS="$v"
+        v="$(read_cfg_key NFSU2_GRAPHICS)";           [ -n "$v" ] && CURRENT_GFX="$v"
+        v="$(read_cfg_key NFSU2_DRAW_DIST)";          [ -n "$v" ] && CURRENT_DIST="$v"
+        v="$(read_cfg_key NFSU2_DRAW_BUDGET)";        [ -n "$v" ] && CURRENT_BUDGET="$v"
+        v="$(read_cfg_key NFSU2_RENDER_SCALE)";       [ -n "$v" ] && CURRENT_SCALE="$v"
+        v="$(read_cfg_key NFSU2_HALF_REFLECT)";       [ -n "$v" ] && CURRENT_REFL="$v"
+        v="$(read_cfg_key NFSU2_POTATO)";             [ -n "$v" ] && CURRENT_POTATO="$v"
+        v="$(read_cfg_key NFSU2_AI_CAR_DETAIL)";      [ -n "$v" ] && CURRENT_AI_DETAIL="$v"
+        v="$(read_cfg_key NFSU2_TRAFFIC_DETAIL)";     [ -n "$v" ] && CURRENT_TRAF_DETAIL="$v"
+        v="$(read_cfg_key NFSU2_AI_MAX_MODELS)";      [ -n "$v" ] && CURRENT_AI_MODELS="$v"
+        v="$(read_cfg_key NFSU2_TRAFFIC_MAX_MODELS)"; [ -n "$v" ] && CURRENT_TRAF_MODELS="$v"
+        v="$(read_cfg_key NFSU2_AI_LOD_PX)";          [ -n "$v" ] && CURRENT_AI_LOD_PX="$v"
     fi
 
     case "$CURRENT_GFX" in
@@ -398,6 +408,33 @@ scan_status() {
         "3") TEX_SIZE_LABEL="8px Clay" ;;
         *)   CURRENT_POTATO="default"; TEX_SIZE_LABEL="Preset (${p_tex})" ;;
     esac
+
+    if [ "$CURRENT_AI_LOD_PX" != "0" ] && [ -n "$CURRENT_AI_LOD_PX" ]; then
+        case "$CURRENT_AI_LOD_PX" in
+            "15") AI_DETAIL_LABEL="Lowest LOD (15px)" ;;
+            "30") AI_DETAIL_LABEL="Low LOD (30px)" ;;
+            "60") AI_DETAIL_LABEL="Medium LOD (60px)" ;;
+            *)    AI_DETAIL_LABEL="LOD ${CURRENT_AI_LOD_PX}px" ;;
+        esac
+    elif [ "$CURRENT_AI_MODELS" != "0" ] && [ -n "$CURRENT_AI_MODELS" ]; then
+        AI_DETAIL_LABEL="${CURRENT_AI_MODELS} parts"
+    else
+        case "$CURRENT_AI_DETAIL" in
+            "1") AI_DETAIL_LABEL="1 - Effects Off" ;;
+            "2") AI_DETAIL_LABEL="2 - Low + Wheels" ;;
+            "3") AI_DETAIL_LABEL="3 - Body Only" ;;
+            *)   CURRENT_AI_DETAIL="0"; AI_DETAIL_LABEL="Full (Default)" ;;
+        esac
+    fi
+
+    if [ "$CURRENT_TRAF_MODELS" != "0" ] && [ -n "$CURRENT_TRAF_MODELS" ]; then
+        TRAF_DETAIL_LABEL="Optimized"
+    else
+        case "$CURRENT_TRAF_DETAIL" in
+            "1"|"2"|"3") TRAF_DETAIL_LABEL="Optimized" ;;
+            *)           CURRENT_TRAF_DETAIL="0"; TRAF_DETAIL_LABEL="Full" ;;
+        esac
+    fi
 }
 
 # ------------------------------------------------------------------------------
@@ -501,6 +538,11 @@ clear_graphic_overrides() {
     del_cfg_key "NFSU2_PARTICLES"
     del_cfg_key "NFSU2_DISTANT_AI_RATE"
     del_cfg_key "NFSU2_DISTANT_AI_DIST"
+    del_cfg_key "NFSU2_AI_CAR_DETAIL"
+    del_cfg_key "NFSU2_TRAFFIC_DETAIL"
+    del_cfg_key "NFSU2_AI_MAX_MODELS"
+    del_cfg_key "NFSU2_TRAFFIC_MAX_MODELS"
+    del_cfg_key "NFSU2_AI_LOD_PX"
     set_reg_extra_val "g_CarLodLevel" ""
     set_reg_extra_val "g_WorldLodLevel" ""
     set_reg_extra_val "g_TextureFiltering" ""
@@ -818,6 +860,79 @@ do_select_texture_size() {
         9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
 }
 
+do_select_car_detail() {
+    local target="$1"
+    local title key_m key_d cur lbl_cur
+    if [ "$target" = "ai" ]; then
+        title="AI Racer Detail"
+        key_m="NFSU2_AI_LOD_PX"
+        key_d="NFSU2_AI_CAR_DETAIL"
+        cur="$CURRENT_AI_LOD_PX"
+        lbl_cur="$AI_DETAIL_LABEL"
+
+        dialog \
+            --backtitle "NFSU2 Graphic Tuner | ${title}: ${lbl_cur}" \
+            --title "$title" \
+            --no-tags \
+            --ok-label "Apply" \
+            --cancel-label "Back" \
+            --default-item "$cur" \
+            --menu "\nCurrent: ${lbl_cur}\n(Player car always stays full detail)" \
+            14 60 4 \
+            "0"  "Full (Default)" \
+            "60" "Medium LOD (60px, no FX)" \
+            "30" "Low LOD (30px, complete car)" \
+            "15" "Lowest LOD (15px, fastest)" \
+            2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+    else
+        title="Traffic Car Detail"
+        key_m="NFSU2_TRAFFIC_MAX_MODELS"
+        key_d="NFSU2_TRAFFIC_DETAIL"
+        cur="$CURRENT_TRAF_MODELS"
+        [ "$cur" != "0" ] && cur="6"
+        lbl_cur="$TRAF_DETAIL_LABEL"
+
+        dialog \
+            --backtitle "NFSU2 Graphic Tuner | ${title}: ${lbl_cur}" \
+            --title "$title" \
+            --no-tags \
+            --ok-label "Apply" \
+            --cancel-label "Back" \
+            --default-item "$cur" \
+            --menu "\nCurrent: ${lbl_cur}\n(Player car always stays full detail)" \
+            12 58 2 \
+            "0" "Full (Default)" \
+            "6" "Optimized (All 4 wheels, no FX)" \
+            2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+    fi
+
+    local rc=$?
+    local val
+    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
+    rm -f "$CHOICE_TMP"
+    [ $rc -ne 0 ] || [ -z "$val" ] && return
+
+    set_cfg_key "$key_m" "$val"
+    set_cfg_key "$key_d" "0"
+    [ "$target" = "ai" ] && set_cfg_key "NFSU2_AI_MAX_MODELS" "0"
+
+    local lbl
+    if [ "$target" = "ai" ]; then
+        case "$val" in
+            "15") lbl="Lowest LOD (15px)" ;;
+            "30") lbl="Low LOD (30px)" ;;
+            "60") lbl="Medium LOD (60px)" ;;
+            *)    lbl="Full (Default)" ;;
+        esac
+    else
+        lbl="Full"
+        [ "$val" != "0" ] && lbl="Optimized"
+    fi
+    dialog --backtitle "NFSU2 Graphic Tuner" --title "${title} Updated" \
+        --msgbox "\n  [OK] ${title} set to: ${lbl}\n\n  Press A or Enter to continue." \
+        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
+}
+
 # ------------------------------------------------------------------------------
 # 6. Main Interactive Loop
 # ------------------------------------------------------------------------------
@@ -833,13 +948,15 @@ while true; do
         --ok-label "Select" \
         --cancel-label "Exit" \
         --menu "\nRuntime-only settings (in-game Display options save automatically):" \
-        16 62 6 \
-        "Graphics Profile" "${GFX_LABEL}" \
-        "Resolution"       "${SCALE_LABEL}" \
-        "FPS Limit"        "${CURRENT_FPS} FPS" \
-        "Draw Distance"    "${VIS_LABEL}" \
-        "Texture Size"     "${TEX_SIZE_LABEL}" \
-        "Car Reflect Rate" "${REFL_LABEL}" \
+        18 62 8 \
+        "Graphics Profile"   "${GFX_LABEL}" \
+        "Resolution"         "${SCALE_LABEL}" \
+        "FPS Limit"          "${CURRENT_FPS} FPS" \
+        "Draw Distance"      "${VIS_LABEL}" \
+        "Texture Size"       "${TEX_SIZE_LABEL}" \
+        "Car Reflect Rate"   "${REFL_LABEL}" \
+        "AI Racer Detail"    "${AI_DETAIL_LABEL}" \
+        "Traffic Car Detail" "${TRAF_DETAIL_LABEL}" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     RET=$?
@@ -853,12 +970,14 @@ while true; do
     LAST_CHOICE="$CHOICE"
 
     case "$CHOICE" in
-        "Graphics Profile") do_select_graphics ;;
-        "Resolution")       do_select_resolution ;;
-        "FPS Limit")        do_select_fps ;;
-        "Draw Distance")    do_select_draw_distance ;;
-        "Texture Size")     do_select_texture_size ;;
-        "Car Reflect Rate") do_select_half_reflect ;;
+        "Graphics Profile")   do_select_graphics ;;
+        "Resolution")         do_select_resolution ;;
+        "FPS Limit")          do_select_fps ;;
+        "Draw Distance")      do_select_draw_distance ;;
+        "Texture Size")       do_select_texture_size ;;
+        "Car Reflect Rate")   do_select_half_reflect ;;
+        "AI Racer Detail")    do_select_car_detail "ai" ;;
+        "Traffic Car Detail") do_select_car_detail "traffic" ;;
     esac
 done
 
