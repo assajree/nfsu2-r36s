@@ -91,6 +91,17 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
   * Even when `uniq_texfx` is only `0.9–2.8`, the engine flushes `23–29/f`. Use `NFSU2_PARTICLES_BATCH=2` (default in `NFSU2.sh` / `package/NFSU2.sh`, `0` in raw `hud_half.c`) for stable `(fx, tex)` sort+merge replay (`flushes 28.7 → 1.0`, `dyn VB 30 → 2`, **+13 FPS** on `frame=2760` bursts: `16.7 → 29.9 FPS`).
   * Per-profile defaults in `NFSU2.sh` when `NFSU2_PARTICLES_PRESET` is unset: `potato_3=off`, `potato_2=low`, `potato_1=medium`, `performance=medium`, `balanced=high`, `quality=full`.
 * **Diagnostic Flag:** `NFSU2_PARTICLES_LOG=1` prints `calls/kept/skip_dens/skip_cap/skip_prio/rain_skip | quads: calls/kept/skip/flushes/adj_same/uniq_texfx` every 120 frames. Remove from `nfsu2.cfg` after testing.
+* **`ParticleQuad` Struct Layout & Shared Race Icons (`hud_half.c`, `sub_005C0AE0`):**
+  * `[q+0x20..0x2C]` (`R, G, B, A`) are floats in **`0.0..255.0`** (converted via `ftol` `sub_0075BC00` to `uint8`), **not** `0.0..1.0`. Always clamp boosted alpha (`NFSU2_PARTICLES_ALPHA`) to **`255.0f`** (clamping to `1.0f` renders all particles and floating race icons invisible at `1/255`).
+  * `[q+0x30]` / `[q+0x34]` scale camera right/up extents (`NFSU2_PARTICLES_SCALE`, `%`).
+  * `[q+0x10..0x18]` is world position used for `NFSU2_PARTICLES_NEAR_CULL` against player camera (`MF(view+0x60..0x68)` recorded in `native_scene.c` when `M32(view+0x84) == 1`).
+  * **Shared Usage:** `sub_005C0AE0` also renders **floating street race event icons**. Low `MAX_QUADS` caps (e.g. `24`) can starve launch smoke (`107–219 quads/f`) or race icons; keep `MAX_QUADS=0` or `>= 48` when both must stay visible.
+* **Smoke / Overdraw Style Presets (`NFSU2_PARTICLES_STYLE`, orthogonal to `NFSU2_PARTICLES_PRESET`):**
+  * `soft` (`alpha=100, near=0, opaque=0`), `dense` (`alpha=150, near=1.5, opaque=0`), `opaque_ps1` (`alpha=150, near=1.5, opaque=40`), `custom`. Never override `MAX_QUADS` from `STYLE`.
+  * `opaque_ps1` targets only `INVSRCALPHA` ring-streamed `stride=24` draws (`GL_BLEND` off + `ZWRITE=1` + `D3DCMP_GREATER`) so additive nitro/sparks remain unaffected. Smoke texture alpha sits around `25–115/255` (`ref=128` discards almost everything; use `ref=25..60`, default `40`).
+  * `near_cull=3.0m` drops rear-tire burnout/launch smoke behind the chase camera; keep `1.5m` for `dense`/`opaque_ps1`.
+* **Do Not Defer `sub_005CDE20()` Across `EndScene`:** Hooking `method 42` (`EndScene`) in `d3d9_render_thread.inc` next to `createTextureAsync` misses the actual queued path, leaving `flushes=0.0` and hiding all smoke + race icons. Always flush inside `sub_005CDE20()`.
+* **Outer Repo Staging:** `ports/NFSU2.sh` is tracked despite `ports` in `.gitignore`; use `git add -u <files>` when committing outer-repo changes.
 
 ## 2. Bit-Exact Native C Porting from Lifted Code (`native_scene.c` / `native_math.c` / `world_cull.c` / `fx_cache.c`)
 
