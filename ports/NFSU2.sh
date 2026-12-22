@@ -196,6 +196,10 @@ echo 0 | sudo tee /sys/class/vtconsole/vtcon1/bind > /dev/null 2>&1 || true
 #   NFSU2_PARTICLES=0           # override g_ParticleSystemEnable (0 or 1; unset = use profile default)
 #   NFSU2_DISTANT_AI_RATE=2     # distant AI car physics/controller divider: 0 off (default), 2..4 = 1/N rate
 #   NFSU2_DISTANT_AI_DIST=45    # metres from player car beyond which distant AI throttling applies
+#   NFSU2_DEBUG_CAMERA=1        # debug free camera: L3 cycles it, the right stick turns and moves it
+#   NFSU2_SKIP_INTRO=1          # fast boot: skip intro videos (EA/THX/Opening/PSA) without deleting files
+#   NFSU2_ATTRACT_MODE=auto     # auto: disable 30s Title Attract Mode if FMVOpening.vp6 is missing/skipped
+#                               # 0: always disable (keep Title music playing past 30s); 1: original behavior
 # ---------------------------------------------------------------------------
 NFSU2_GRAPHICS=potato_1
 NFSU2_POTATO=""
@@ -223,17 +227,17 @@ case "$NFSU2_GRAPHICS" in
   potato_1)
     [ -z "$NFSU2_POTATO" ] && NFSU2_POTATO=1
     [ -z "$NFSU2_DRAW_DIST" ] && NFSU2_DRAW_DIST=200
-    [ -z "$NFSU2_DRAW_BUDGET" ] && NFSU2_DRAW_BUDGET=0
+    [ -z "$NFSU2_DRAW_BUDGET" ] && NFSU2_DRAW_BUDGET=500
     ;;
   potato_2)
     [ -z "$NFSU2_POTATO" ] && NFSU2_POTATO=2
     [ -z "$NFSU2_DRAW_DIST" ] && NFSU2_DRAW_DIST=200
-    [ -z "$NFSU2_DRAW_BUDGET" ] && NFSU2_DRAW_BUDGET=0
+    [ -z "$NFSU2_DRAW_BUDGET" ] && NFSU2_DRAW_BUDGET=450
     ;;
   potato_3)
     [ -z "$NFSU2_POTATO" ] && NFSU2_POTATO=3
     [ -z "$NFSU2_DRAW_DIST" ] && NFSU2_DRAW_DIST=200
-    [ -z "$NFSU2_DRAW_BUDGET" ] && NFSU2_DRAW_BUDGET=0
+    [ -z "$NFSU2_DRAW_BUDGET" ] && NFSU2_DRAW_BUDGET=400
     ;;
   *)
     [ -z "$NFSU2_POTATO" ] && NFSU2_POTATO=0
@@ -243,9 +247,8 @@ case "$NFSU2_GRAPHICS" in
 esac
 [ -z "$NFSU2_DISTANT_AI_RATE" ] && NFSU2_DISTANT_AI_RATE=0
 [ -z "$NFSU2_DISTANT_AI_DIST" ] && NFSU2_DISTANT_AI_DIST=45
-
 export NFSU2_POTATO NFSU2_DRAW_DIST NFSU2_DRAW_BUDGET NFSU2_LANG NFSU2_GPU_PROBE NFSU2_GPU_LOAD NFSU2_PRESENT_SLOTS NFSU2_HALF_REFLECT NFSU2_DISTANT_AI_RATE NFSU2_DISTANT_AI_DIST
-for v in NFSU2_ASPECT NFSU2_RENDER_SCALE NFSU2_RENDER NFSU2_SCREEN NFSU2_ROTATE NFSU2_SHOW_FPS NFSU2_CROWD NFSU2_PARTICLES; do
+for v in NFSU2_ASPECT NFSU2_RENDER_SCALE NFSU2_RENDER NFSU2_SCREEN NFSU2_ROTATE NFSU2_SHOW_FPS NFSU2_CROWD NFSU2_PARTICLES NFSU2_SUBTITLES NFSU2_SKIP_INTRO NFSU2_ATTRACT_MODE NFSU2_DEBUG_CAMERA; do
   eval "[ -n \"\${$v:-}\" ] && export $v"
 done
 # HUD layout table of ThirteenAG's widescreen fix (MIT, see widescreen/LICENSE), used on wide screens

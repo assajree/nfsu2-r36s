@@ -29,6 +29,26 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
 * Host frame pacing (`frameLimit` in `guest_runtime.cpp`) supports `15..240 FPS` (e.g. `20 FPS` for `3:3` VSync on the 60 Hz R36H panel).
 * **Critical Invariant:** Always clamp the value passed to `nfs_widescreen_set_frame_rate()` to **`>= 30`** (`std::max(30u, frameLimit)`). Writing `1/20 s` into guest `0x007875BC` (`video mode frame time`) breaks VP6 substep timing (`0x00579DAE`) and crashes immediately at `blank.vp6` during intro boot.
 
+## 2b. VP6 Cutscene & GLES Async Texture Invariants
+
+* **GLES `GetDesc()` Pool/Usage Preservation (`d3d9_gles_resources.h` / `d3d9_gles.cpp`):** `GLTextureObject` must store the actual `usage` and `pool` passed to `CreateTexture()` and return them from `IDirect3DSurface9GLES::GetDesc()`. Hardcoding `Pool = D3DPOOL_DEFAULT` / `Usage = 0` causes `rt::textureLockAsync()` to reject every uncompressed texture (including `MovieTexture`), falling back to synchronous `kind3/m19` & `m20` (`sync ~6.6 ms/frame`).
+* **Async Texture Re-Lock Invariant (`d3d9_render_thread.inc` `textureLockAsync`):** Never drop the `!fresh && !(flags & D3DLOCK_DISCARD)` → synchronous fallback. The async guest buffer does not hold the texture's current pixels, so read-modify-write re-locks (car skin vinyl & custom rim compositing) render blank/stock. Only exempt `D3DPOOL_DEFAULT + D3DUSAGE_DYNAMIC` streaming textures (MovieTexture relocks with `Flags=0`). Regression check: vinyls + custom rims visible in Garage; quick A/B with `export NFSU2_ASYNC_TEX=0`.
+* **On2 VP6 6.1.0.5 Indirect Kernels (`overrides.c`):** All core VP6 block kernels (`0x8B9C54..0x8B9EAC`: `IDctSlow/10/1`, `ReconIntra`, `ReconInter`, `ReconInterHalfPixel2`, `ReconBlock`, `FilterBlock2d`, `FilterBlock2dBilid`, `ClearSysState`) are called through `RECOMP_ICALL` (no guest `.o` rebuild needed when added to `k_overrides[]`) and sit at exact `+0x2B0` offset in `v12` (verify against `ports/nfsu2/nfsu2.aarch64.v12`).
+* **VP6 Bit-Exact Quirks:** `IDctSlow` (`0x0071D757`) truncates each 1D row pass output to `(int16_t)` before the column pass (`+ 8 >> 4`). `ReconInterHalfPixel2` (`0x0071D216`) uses truncating average `(ref1 + ref2) >> 1` (`vhadd_u8`, **not** `vrhadd_u8`).
+* **VP6 Native Frame Rate:** Retail NFSU2 `.vp6` cutscenes (`FMVOpening.vp6`, `Scene01.vp6`, `PSA.vp6`, `ealogo.vp6`) are `512x512` at `25.00 FPS` (`819175/32767`). Verify via `ffprobe` on R36H when interpreting `[NFSU2 HITCH]` periodicity (every 6 frames under 30 FPS cap = `25/30` sync cadence).
+
+## 2c. v10 Localization, Subtitle & Cross-Target Wrap Invariants (`guest_runtime.cpp` / `overrides.c`)
+
+* **Language ID vs. Region/SKU ID (`0x007FCA00` vs. `0x00864F24`):** On US retail v1.0 `SPEED2.EXE`, guest `0x007FCA00` holds the active **Language ID** (`0x0B` = Thai, set at `0x005B76BD`), whereas `0x00864F24` (read by `sub_005706C0`) holds the **Region/SKU ID** (always `0` on US v1.0). Auto-detecting active language (e.g. `NFSU2_SUBTITLES` auto-thai mode) must read `MEM32(0x007FCA00u)`, while checking whether `sub_005535F0_orig()` runs its native subtitle branch must match `MEM32(0x00864F24u)`.
+* **R36S v10-Only Wraps in Shared Files (`overrides.c`):** `src/runtime/overrides.c` is compiled by both R36S (`build_cross.sh`) and Android (`android/app/src/main/cpp/CMakeLists.txt`), for both `v10` and `v12`. Guard any R36S v10-only wrapped `sub_XXXXXXXX` definitions with `#if defined(NFS_R36S) && (NFS_EXE_VARIANT == NFS_EXE_V10)` and append them to `WRAP` in `ports/r36s/build_guest_vm.sh` only when `exe_variant.py current` is `v10` so `v12` and Android builds never fail.
+
+## 2d. GLES `ps_1_x` Shader & Mali-G31 Invariants (`d3d9_gles`)
+
+* **`ps_1_x` `D3DTTFF_PROJECTED` (`d3d9_gles.cpp` / `d3d9_gles_shaders.h`):** NFSU2 sets `D3DTSS_TEXTURETRANSFORMFLAGS = D3DTTFF_PROJECTED` (`0x100`, without `D3DTTFF_COUNT*`) on `ps_1_x` stages `1`, `2`, and `3` (headlight cookie projection and screen-space planar road reflection). Do not handle `D3DTTFF_PROJECTED` only in `ffpPixelSource()`; encode 2 bits per stage at `kProjShift = 20` (stages `0..5`: `0=off`, `1=.w`, `2=.z`, `3=.y`), skip cube map stages (`!(key & (1u << s))`), and rewrite `texture2D(ps_sN, ps_tN.xy)` to `texture2D(ps_sN, ps_tN.xy / max(ps_tN<q>, 1e-5))`. (Merged in `develop` as `0d4e6e5`; standalone PR branch `fix/ps1-projected-textures` at `5a011d3`.)
+* **Dump Compiled GLSL Before Speculative Shader Tweaks (`NFSU2_DUMP_SHADERS=1`):** When diagnosing missing lighting, broken reflections, or visual artifacts across all presets (`potato`/`balanced`/`quality`), add `export NFSU2_DUMP_SHADERS=1` temporarily to `/roms/ports/nfsu2/nfsu2.cfg` and inspect the paired `VS` + `PS` GLSL outputs in `log.txt` before rebuilding test toggles (e.g. `NO_RGB565` or `FS_HIGHP`). Remove the export after capturing the log.
+* **Mali-G31 `r13p0` Extension Check:** Even though `strings /usr/lib/aarch64-linux-gnu/libmali.so` contains `GL_EXT_texture_filter_anisotropic`, the live OpenGL ES 3.2 `r13p0` context on R36H does not expose it (`aniso=0.0`). Always verify driver extensions from runtime `[D3D9 GLES] caps:` logs rather than binary string scans.
+* **Potato Mode (`NFSU2_POTATO >= 2`) `GL_TEXTURE_BASE_LEVEL` Exemption (`d3d9_gles.cpp` `applySamplerParams`):** Always exempt both alpha-tested draws (`m_rs[D3DRS_ALPHATESTENABLE] && m_rs[D3DRS_ALPHAFUNC] != D3DCMP_ALWAYS`) and projective stages (`stage < kMaxTSS && (m_tss[stage][D3DTSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED) != 0`) from `maxDim=32`/`8` mipmap clamping. Otherwise foliage turns into solid dark rectangles and headlight cones/road reflections vanish. Verified on R36H with `potato_3` (`8px` textures) + `NFSU2_HALF_REFLECT=static` (~28–30 FPS).
+
 ## 2. Bit-Exact Native C Porting from Lifted Code (`native_scene.c` / `native_math.c` / `world_cull.c` / `fx_cache.c`)
 
 1. **Extract Lifted C Source from Docker Volume:**
@@ -61,6 +81,7 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
 
 1. **Passwordless SSH/SCP (`ssh r36h`):**
    - The Linux host `~/.ssh/config` has `Host r36h playos playos.local 192.168.1.47` configured with ED25519 key auth (`ark`), static IP on `svvv_5g`, `avahi-daemon` (`playos.local`), and Wi-Fi Power Save disabled.
+   - If `ssh r36h` (`192.168.1.47`) fails with `No route to host`, fall back to `ssh ark@playos.local` (mDNS) before running `setup_playos_net.py`.
    - If playOS is freshly flashed/reinstalled or `ssh r36h` fails, run `python3 /mnt/d/r36h/nfsu2/setup_playos_net.py` once to auto-discover the device and re-apply all network/SSH settings.
 2. **Deploy & Verify via `scp` / `ssh r36h`:**
    - Back up `/roms/ports/nfsu2/nfsu2.aarch64.v10` to `.bak_stock` once before overwriting both `nfsu2.aarch64.v10` and `nfsu2.aarch64`.

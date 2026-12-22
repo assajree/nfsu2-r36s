@@ -290,37 +290,17 @@ scan_status() {
     CURRENT_BUDGET=""
     CURRENT_SCALE=""
     CURRENT_REFL="0"
-    CURRENT_CAR_REFL="default"
-    CURRENT_HEAD="default"
-    CURRENT_CROWD="default"
-    CURRENT_PART="default"
-    CURRENT_CAR_LOD="default"
-    CURRENT_WORLD_LOD="default"
     CURRENT_POTATO="default"
-    CURRENT_TEX_FILT="default"
-    CURRENT_SHADOW="default"
-    CURRENT_CAR_LIGHT="default"
-    CURRENT_ROAD_REFL="default"
 
     if [ -f "$CFG_FILE" ]; then
         local v
-        v="$(read_cfg_key NFSU2_FPS)";             [ -n "$v" ] && CURRENT_FPS="$v"
-        v="$(read_cfg_key NFSU2_GRAPHICS)";        [ -n "$v" ] && CURRENT_GFX="$v"
-        v="$(read_cfg_key NFSU2_DRAW_DIST)";       [ -n "$v" ] && CURRENT_DIST="$v"
-        v="$(read_cfg_key NFSU2_DRAW_BUDGET)";     [ -n "$v" ] && CURRENT_BUDGET="$v"
-        v="$(read_cfg_key NFSU2_RENDER_SCALE)";    [ -n "$v" ] && CURRENT_SCALE="$v"
-        v="$(read_cfg_key NFSU2_HALF_REFLECT)";    [ -n "$v" ] && CURRENT_REFL="$v"
-        v="$(read_cfg_key NFSU2_CAR_REFLECT)";     [ -n "$v" ] && CURRENT_CAR_REFL="$v"
-        v="$(read_cfg_key NFSU2_HEADLIGHTS)";      [ -n "$v" ] && CURRENT_HEAD="$v"
-        v="$(read_cfg_key NFSU2_CROWD)";           [ -n "$v" ] && CURRENT_CROWD="$v"
-        v="$(read_cfg_key NFSU2_PARTICLES)";       [ -n "$v" ] && CURRENT_PART="$v"
-        v="$(read_cfg_key NFSU2_POTATO)";          [ -n "$v" ] && CURRENT_POTATO="$v"
-        v="$(read_reg_extra_val g_CarLodLevel)";          [ -n "$v" ] && CURRENT_CAR_LOD="$v"
-        v="$(read_reg_extra_val g_WorldLodLevel)";        [ -n "$v" ] && CURRENT_WORLD_LOD="$v"
-        v="$(read_reg_extra_val g_TextureFiltering)";     [ -n "$v" ] && CURRENT_TEX_FILT="$v"
-        v="$(read_reg_extra_val g_CarShadowEnable)";      [ -n "$v" ] && CURRENT_SHADOW="$v"
-        v="$(read_reg_extra_val g_CarLightingEnable)";    [ -n "$v" ] && CURRENT_CAR_LIGHT="$v"
-        v="$(read_reg_extra_val g_RoadReflectionEnable)"; [ -n "$v" ] && CURRENT_ROAD_REFL="$v"
+        v="$(read_cfg_key NFSU2_FPS)";          [ -n "$v" ] && CURRENT_FPS="$v"
+        v="$(read_cfg_key NFSU2_GRAPHICS)";     [ -n "$v" ] && CURRENT_GFX="$v"
+        v="$(read_cfg_key NFSU2_DRAW_DIST)";    [ -n "$v" ] && CURRENT_DIST="$v"
+        v="$(read_cfg_key NFSU2_DRAW_BUDGET)";  [ -n "$v" ] && CURRENT_BUDGET="$v"
+        v="$(read_cfg_key NFSU2_RENDER_SCALE)"; [ -n "$v" ] && CURRENT_SCALE="$v"
+        v="$(read_cfg_key NFSU2_HALF_REFLECT)"; [ -n "$v" ] && CURRENT_REFL="$v"
+        v="$(read_cfg_key NFSU2_POTATO)";       [ -n "$v" ] && CURRENT_POTATO="$v"
     fi
 
     case "$CURRENT_GFX" in
@@ -335,7 +315,9 @@ scan_status() {
 
     local def_dist="200" def_budget="0" def_scale="1.0"
     case "$CURRENT_GFX" in
-        potato_1|potato_2|potato_3) def_dist="200"; def_budget="0"; def_scale="1.0" ;;
+        potato_1) def_dist="200"; def_budget="500"; def_scale="1.0" ;;
+        potato_2) def_dist="200"; def_budget="450"; def_scale="1.0" ;;
+        potato_3) def_dist="200"; def_budget="400"; def_scale="1.0" ;;
     esac
 
     local eff_dist="$CURRENT_DIST" eff_budget="$CURRENT_BUDGET"
@@ -384,66 +366,29 @@ scan_status() {
     [ "$CURRENT_REFL" = "1" ] && CURRENT_REFL="2"
 
     # Preset defaults for display labels
-    local p_refl="OFF" p_head="ON" p_crowd="OFF" p_part="OFF" p_clod="Low" p_wlod="Low" p_tex="Full" p_filt="Bilinear" p_shad="ON" p_light="ON" p_road="OFF"
+    local p_refl="OFF" p_tex="Full"
     case "$CURRENT_GFX" in
-        potato_3) p_refl="OFF"; p_head="OFF"; p_crowd="OFF"; p_part="OFF"; p_clod="Low"; p_wlod="Low"; p_tex="8px"; p_filt="Nearest"; p_shad="OFF"; p_light="OFF"; p_road="OFF" ;;
-        potato_2) p_refl="OFF"; p_head="OFF"; p_crowd="OFF"; p_part="OFF"; p_clod="Low"; p_wlod="Low"; p_tex="32px"; p_filt="Nearest"; p_shad="OFF"; p_light="OFF"; p_road="OFF" ;;
-        potato_1) p_refl="OFF"; p_head="ON"; p_crowd="OFF"; p_part="OFF"; p_clod="Low"; p_wlod="Low"; p_tex="Low LOD"; p_filt="Nearest"; p_shad="OFF"; p_light="OFF"; p_road="OFF" ;;
-        performance) p_refl="OFF"; p_head="ON"; p_crowd="OFF"; p_part="OFF"; p_clod="Low"; p_wlod="Low"; p_tex="Full"; p_filt="Bilinear"; p_shad="ON"; p_light="ON"; p_road="OFF" ;;
-        balanced) p_refl="Static"; p_head="ON"; p_crowd="OFF"; p_part="ON"; p_clod="Low"; p_wlod="Med"; p_tex="Full"; p_filt="Bilinear"; p_shad="ON"; p_light="ON"; p_road="OFF" ;;
-        quality) p_refl="Full"; p_head="ON"; p_crowd="ON"; p_part="ON"; p_clod="High"; p_wlod="Max"; p_tex="Full"; p_filt="Trilinear"; p_shad="ON"; p_light="ON"; p_road="ON" ;;
+        potato_3)    p_refl="OFF";    p_tex="8px" ;;
+        potato_2)    p_refl="OFF";    p_tex="32px" ;;
+        potato_1)    p_refl="OFF";    p_tex="Low LOD" ;;
+        performance) p_refl="OFF";    p_tex="Full" ;;
+        balanced)    p_refl="Static"; p_tex="Full" ;;
+        quality)     p_refl="Full";   p_tex="Full" ;;
     esac
 
-    # Human-readable labels
-    if [ "$CURRENT_CAR_REFL" = "0" ]; then
-        REFL_PICK="off"
-        REFL_LABEL="Force OFF"
-    elif [ "$CURRENT_CAR_REFL" = "1" ]; then
-        if [ "$CURRENT_REFL" = "0" ]; then
-            REFL_PICK="1"
-            REFL_LABEL="ON Full"
-        else
+    case "$CURRENT_REFL" in
+        static|-1)
+            REFL_PICK="static"
+            REFL_LABEL="Static (No Update)"
+            ;;
+        0|"")
+            REFL_PICK="default"
+            REFL_LABEL="Preset (${p_refl})"
+            ;;
+        *)
             REFL_PICK="$CURRENT_REFL"
-            REFL_LABEL="ON 1/${CURRENT_REFL}"
-        fi
-    elif [ "$CURRENT_REFL" = "0" ]; then
-        REFL_PICK="default"
-        REFL_LABEL="Preset (${p_refl})"
-    else
-        REFL_PICK="$CURRENT_REFL"
-        REFL_LABEL="Preset 1/${CURRENT_REFL}"
-    fi
-
-    case "$CURRENT_HEAD" in
-        "0") HEAD_LABEL="Force OFF" ;;
-        "1") HEAD_LABEL="Force ON" ;;
-        *)   CURRENT_HEAD="default"; HEAD_LABEL="Preset (${p_head})" ;;
-    esac
-
-    case "$CURRENT_CROWD" in
-        "0") CROWD_LABEL="Force OFF" ;;
-        "1") CROWD_LABEL="Force ON" ;;
-        *)   CURRENT_CROWD="default"; CROWD_LABEL="Preset (${p_crowd})" ;;
-    esac
-
-    case "$CURRENT_PART" in
-        "0") PART_LABEL="Force OFF" ;;
-        "1") PART_LABEL="Force ON" ;;
-        *)   CURRENT_PART="default"; PART_LABEL="Preset (${p_part})" ;;
-    esac
-
-    case "$CURRENT_CAR_LOD" in
-        "0") CAR_LOD_LABEL="Low" ;;
-        "1") CAR_LOD_LABEL="High" ;;
-        *)   CURRENT_CAR_LOD="default"; CAR_LOD_LABEL="Preset (${p_clod})" ;;
-    esac
-
-    case "$CURRENT_WORLD_LOD" in
-        "0") WORLD_LOD_LABEL="Low" ;;
-        "1") WORLD_LOD_LABEL="Medium" ;;
-        "2") WORLD_LOD_LABEL="High" ;;
-        "3") WORLD_LOD_LABEL="Max" ;;
-        *)   CURRENT_WORLD_LOD="default"; WORLD_LOD_LABEL="Preset (${p_wlod})" ;;
+            REFL_LABEL="1/${CURRENT_REFL} Rate"
+            ;;
     esac
 
     case "$CURRENT_POTATO" in
@@ -453,44 +398,6 @@ scan_status() {
         "3") TEX_SIZE_LABEL="8px Clay" ;;
         *)   CURRENT_POTATO="default"; TEX_SIZE_LABEL="Preset (${p_tex})" ;;
     esac
-
-    case "$CURRENT_TEX_FILT" in
-        "0") TEX_FILT_LABEL="Nearest" ;;
-        "1") TEX_FILT_LABEL="Bilinear" ;;
-        "2") TEX_FILT_LABEL="Trilinear" ;;
-        *)   CURRENT_TEX_FILT="default"; TEX_FILT_LABEL="Preset (${p_filt})" ;;
-    esac
-
-    case "$CURRENT_SHADOW" in
-        "0") SHADOW_LABEL="Force OFF" ;;
-        "1") SHADOW_LABEL="Force ON" ;;
-        *)   CURRENT_SHADOW="default"; SHADOW_LABEL="Preset (${p_shad})" ;;
-    esac
-
-    case "$CURRENT_CAR_LIGHT" in
-        "0") CAR_LIGHT_LABEL="Force OFF" ;;
-        "1") CAR_LIGHT_LABEL="Force ON" ;;
-        *)   CURRENT_CAR_LIGHT="default"; CAR_LIGHT_LABEL="Preset (${p_light})" ;;
-    esac
-
-    case "$CURRENT_ROAD_REFL" in
-        "0") ROAD_REFL_LABEL="Force OFF" ;;
-        "1") ROAD_REFL_LABEL="Force ON" ;;
-        *)   CURRENT_ROAD_REFL="default"; ROAD_REFL_LABEL="Preset (${p_road})" ;;
-    esac
-
-    local active_cnt=0
-    { [ "$CURRENT_REFL" != "0" ] || [ "$CURRENT_CAR_REFL" != "default" ]; } && active_cnt=$((active_cnt + 1))
-    [ "$CURRENT_CROWD" != "default" ] && active_cnt=$((active_cnt + 1))
-    [ "$CURRENT_PART" != "default" ] && active_cnt=$((active_cnt + 1))
-
-    if [ "$active_cnt" -eq 0 ]; then
-        TRADEOFF_SUMMARY="Default"
-    elif [ "$active_cnt" -eq 3 ]; then
-        TRADEOFF_SUMMARY="3/3 active"
-    else
-        TRADEOFF_SUMMARY="${active_cnt}/3 active"
-    fi
 }
 
 # ------------------------------------------------------------------------------
@@ -528,112 +435,56 @@ do_select_fps() {
 
 get_preset_preview() {
     local gfx="$1"
-    local p_title p_tex p_filt p_wlod p_clod p_refl p_head p_crowd p_part p_shad p_light p_road
+    local p_title p_dist p_tex p_refl
     case "$gfx" in
         potato_3)
             p_title="Potato"
+            p_dist="Auto-Scale 400 items"
             p_tex="8px Clay"
-            p_filt="Nearest"
-            p_wlod="Low"
-            p_clod="Low"
             p_refl="OFF"
-            p_head="OFF"
-            p_crowd="OFF"
-            p_part="OFF"
-            p_shad="OFF"
-            p_light="OFF"
-            p_road="OFF"
             ;;
         potato_2)
             p_title="PS1"
+            p_dist="Auto-Scale 450 items"
             p_tex="32px PS1"
-            p_filt="Nearest"
-            p_wlod="Low"
-            p_clod="Low"
             p_refl="OFF"
-            p_head="OFF"
-            p_crowd="OFF"
-            p_part="OFF"
-            p_shad="OFF"
-            p_light="OFF"
-            p_road="OFF"
             ;;
         potato_1)
             p_title="Lite"
+            p_dist="Auto-Scale 500 items"
             p_tex="Low LOD"
-            p_filt="Nearest"
-            p_wlod="Low"
-            p_clod="Low"
             p_refl="OFF"
-            p_head="ON"
-            p_crowd="OFF"
-            p_part="OFF"
-            p_shad="OFF"
-            p_light="OFF"
-            p_road="OFF"
             ;;
         performance)
             p_title="Fast 30 FPS"
+            p_dist="Auto (200m)"
             p_tex="Full / Off"
-            p_filt="Bilinear"
-            p_wlod="Low"
-            p_clod="Low"
             p_refl="OFF"
-            p_head="ON"
-            p_crowd="OFF"
-            p_part="OFF"
-            p_shad="ON"
-            p_light="ON"
-            p_road="OFF"
             ;;
         balanced)
             p_title="Balanced"
+            p_dist="Auto (200m)"
             p_tex="Full / Off"
-            p_filt="Bilinear"
-            p_wlod="Medium"
-            p_clod="Low"
             p_refl="Static"
-            p_head="ON"
-            p_crowd="OFF"
-            p_part="ON"
-            p_shad="ON"
-            p_light="ON"
-            p_road="OFF"
             ;;
         quality)
             p_title="High Quality"
+            p_dist="Auto (200m)"
             p_tex="Full / Off"
-            p_filt="Trilinear"
-            p_wlod="Max"
-            p_clod="High"
-            p_refl="ON Full"
-            p_head="ON"
-            p_crowd="ON"
-            p_part="ON"
-            p_shad="ON"
-            p_light="ON"
-            p_road="ON"
+            p_refl="Full"
             ;;
     esac
 
     cat << EOF
  Graphics Profile : ${p_title}
  --------------------------------------------------
-  Resolution     : Auto (640x480)
-  Draw Distance  : Auto (200m)
-  Texture Size   : ${p_tex}
-  Texture Filter : ${p_filt}
-  World Detail   : ${p_wlod}
-  Car Detail     : ${p_clod}
-  Car Reflection : ${p_refl}
-  Car Headlights : ${p_head}
-  Roadside Crowd : ${p_crowd}
-  Particles      : ${p_part}
-  Shadows        : ${p_shad}
-  Car Lighting   : ${p_light}
-  Road Reflect   : ${p_road}
+  Resolution       : Auto (640x480)
+  Draw Distance    : ${p_dist}
+  Texture Size     : ${p_tex}
+  Car Reflect Rate : ${p_refl}
  --------------------------------------------------
-  [!] Custom graphic overrides will be reset.
+  [!] Custom overrides & in-game Display settings
+      will reset to this preset.
       (FPS Limit and Language will be kept)
 EOF
 }
@@ -881,25 +732,24 @@ do_select_resolution() {
 }
 
 # ------------------------------------------------------------------------------
-# 5. Performance Trade-offs Submenus
+# 5. Runtime-Only Enhancements (Not Configurable In-Game)
 # ------------------------------------------------------------------------------
 do_select_half_reflect() {
     dialog \
-        --backtitle "NFSU2 Graphic Tuner | Car Reflect: $REFL_LABEL" \
-        --title "Car Reflection" \
+        --backtitle "NFSU2 Graphic Tuner | Reflect Rate: $REFL_LABEL" \
+        --title "Car Reflect Rate" \
         --no-tags \
         --ok-label "Apply" \
         --cancel-label "Back" \
         --default-item "$REFL_PICK" \
-        --menu "\nCurrent: $REFL_LABEL" \
-        17 58 7 \
+        --menu "\nCurrent: $REFL_LABEL\n(In-game ON/OFF is controlled in Display menu)" \
+        17 58 6 \
         "default" "Preset Default" \
-        "off"     "Force OFF" \
-        "1"       "ON (Full Rate)" \
-        "2"       "ON (1/2 Rate)" \
-        "4"       "ON (1/4 Rate)" \
-        "8"       "ON (1/8 Rate)" \
-        "16"      "ON (1/16 Rate)" \
+        "static"  "Static (No Update)" \
+        "2"       "1/2 Rate" \
+        "4"       "1/4 Rate" \
+        "8"       "1/8 Rate" \
+        "16"      "1/16 Rate" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local rc=$?
@@ -907,217 +757,27 @@ do_select_half_reflect() {
     val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
     [ $rc -ne 0 ] || [ -z "$val" ] && return
+
+    # Never override in-game Car Reflection ON/OFF switch
+    del_cfg_key "NFSU2_CAR_REFLECT"
 
     local lbl="Preset Default"
     case "$val" in
         default)
-            del_cfg_key "NFSU2_CAR_REFLECT"
             del_cfg_key "NFSU2_HALF_REFLECT"
             ;;
-        off)
-            set_cfg_key "NFSU2_CAR_REFLECT" "0"
-            del_cfg_key "NFSU2_HALF_REFLECT"
-            lbl="Force OFF"
-            ;;
-        1)
-            set_cfg_key "NFSU2_CAR_REFLECT" "1"
-            del_cfg_key "NFSU2_HALF_REFLECT"
-            lbl="ON (Full Rate)"
+        static)
+            set_cfg_key "NFSU2_HALF_REFLECT" "static"
+            lbl="Static (No Update)"
             ;;
         2|3|4|8|16)
-            set_cfg_key "NFSU2_CAR_REFLECT" "1"
             set_cfg_key "NFSU2_HALF_REFLECT" "$val"
-            lbl="ON (1/${val} Rate)"
+            lbl="1/${val} Rate"
             ;;
     esac
 
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "Car Reflection Updated" \
-        --msgbox "\n  [OK] Car Reflection set to: $lbl\n\n  Press A or Enter to continue." \
-        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-}
-
-do_select_headlights() {
-    dialog \
-        --backtitle "NFSU2 Graphic Tuner | Headlights: $HEAD_LABEL" \
-        --title "Car Headlights" \
-        --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
-        --default-item "$CURRENT_HEAD" \
-        --menu "\nCurrent: $HEAD_LABEL" \
-        12 58 3 \
-        "default" "Preset Default" \
-        "0"       "Force OFF" \
-        "1"       "Force ON" \
-        2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-
-    local rc=$?
-    local val
-    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
-    rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
-
-    local lbl="Preset Default"
-    if [ "$val" = "default" ]; then
-        del_cfg_key "NFSU2_HEADLIGHTS"
-    elif [ "$val" = "0" ]; then
-        set_cfg_key "NFSU2_HEADLIGHTS" "0"
-        lbl="Force OFF"
-    else
-        set_cfg_key "NFSU2_HEADLIGHTS" "1"
-        lbl="Force ON"
-    fi
-
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "Headlights Updated" \
-        --msgbox "\n  [OK] Car Headlights set to: $lbl\n\n  Press A or Enter to continue." \
-        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-}
-
-do_select_crowd() {
-    dialog \
-        --backtitle "NFSU2 Graphic Tuner | Crowd: $CROWD_LABEL" \
-        --title "Roadside Crowd Override" \
-        --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
-        --default-item "$CURRENT_CROWD" \
-        --menu "\nCurrent: $CROWD_LABEL" \
-        12 58 3 \
-        "default" "Preset Default" \
-        "0"       "Force OFF" \
-        "1"       "Force ON" \
-        2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-
-    local rc=$?
-    local val
-    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
-    rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
-
-    local lbl="Preset Default"
-    if [ "$val" = "default" ]; then
-        del_cfg_key "NFSU2_CROWD"
-    elif [ "$val" = "0" ]; then
-        set_cfg_key "NFSU2_CROWD" "0"
-        lbl="Force OFF"
-    else
-        set_cfg_key "NFSU2_CROWD" "1"
-        lbl="Force ON"
-    fi
-
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "Crowd Override Updated" \
-        --msgbox "\n  [OK] Crowd Override set to: $lbl\n\n  Press A or Enter to continue." \
-        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-}
-
-do_select_particles() {
-    dialog \
-        --backtitle "NFSU2 Graphic Tuner | Particles: $PART_LABEL" \
-        --title "Particles Override" \
-        --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
-        --default-item "$CURRENT_PART" \
-        --menu "\nCurrent: $PART_LABEL" \
-        12 58 3 \
-        "default" "Preset Default" \
-        "0"       "Force OFF" \
-        "1"       "Force ON" \
-        2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-
-    local rc=$?
-    local val
-    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
-    rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
-
-    local lbl="Preset Default"
-    if [ "$val" = "default" ]; then
-        del_cfg_key "NFSU2_PARTICLES"
-    elif [ "$val" = "0" ]; then
-        set_cfg_key "NFSU2_PARTICLES" "0"
-        lbl="Force OFF"
-    else
-        set_cfg_key "NFSU2_PARTICLES" "1"
-        lbl="Force ON"
-    fi
-
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "Particles Override Updated" \
-        --msgbox "\n  [OK] Particles Override set to: $lbl\n\n  Press A or Enter to continue." \
-        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-}
-
-do_select_car_lod() {
-    dialog \
-        --backtitle "NFSU2 Graphic Tuner | Car Detail: $CAR_LOD_LABEL" \
-        --title "Car Detail" \
-        --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
-        --default-item "$CURRENT_CAR_LOD" \
-        --menu "\nCurrent: $CAR_LOD_LABEL" \
-        12 58 3 \
-        "default" "Preset Default" \
-        "0"       "Low" \
-        "1"       "High" \
-        2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-
-    local rc=$?
-    local val
-    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
-    rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
-
-    local lbl="Preset Default"
-    if [ "$val" = "default" ]; then
-        set_reg_extra_val "g_CarLodLevel" ""
-    elif [ "$val" = "0" ]; then
-        set_reg_extra_val "g_CarLodLevel" "0"
-        lbl="Low"
-    else
-        set_reg_extra_val "g_CarLodLevel" "1"
-        lbl="High"
-    fi
-
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "Car Detail Updated" \
-        --msgbox "\n  [OK] Car Detail set to: $lbl\n\n  Press A or Enter to continue." \
-        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-}
-
-do_select_world_lod() {
-    dialog \
-        --backtitle "NFSU2 Graphic Tuner | World Detail: $WORLD_LOD_LABEL" \
-        --title "World Detail" \
-        --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
-        --default-item "$CURRENT_WORLD_LOD" \
-        --menu "\nCurrent: $WORLD_LOD_LABEL" \
-        14 58 5 \
-        "default" "Preset Default" \
-        "0"       "Low" \
-        "1"       "Medium" \
-        "2"       "High" \
-        "3"       "Max" \
-        2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-
-    local rc=$?
-    local val
-    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
-    rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
-
-    local lbl="Preset Default"
-    case "$val" in
-        default) set_reg_extra_val "g_WorldLodLevel" "" ;;
-        0) set_reg_extra_val "g_WorldLodLevel" "0"; lbl="Low" ;;
-        1) set_reg_extra_val "g_WorldLodLevel" "1"; lbl="Medium" ;;
-        2) set_reg_extra_val "g_WorldLodLevel" "2"; lbl="High" ;;
-        3) set_reg_extra_val "g_WorldLodLevel" "3"; lbl="Max" ;;
-    esac
-
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "World Detail Updated" \
-        --msgbox "\n  [OK] World Detail set to: $lbl\n\n  Press A or Enter to continue." \
+    dialog --backtitle "NFSU2 Graphic Tuner" --title "Car Reflect Rate Updated" \
+        --msgbox "\n  [OK] Car Reflect Rate set to: $lbl\n\n  Press A or Enter to continue." \
         9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
 }
 
@@ -1158,211 +818,6 @@ do_select_texture_size() {
         9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
 }
 
-do_select_texture_filter() {
-    dialog \
-        --backtitle "NFSU2 Graphic Tuner | Texture Filter: $TEX_FILT_LABEL" \
-        --title "Texture Filter" \
-        --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
-        --default-item "$CURRENT_TEX_FILT" \
-        --menu "\nCurrent: $TEX_FILT_LABEL" \
-        13 58 4 \
-        "default" "Preset Default" \
-        "0"       "Nearest" \
-        "1"       "Bilinear" \
-        "2"       "Trilinear" \
-        2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-
-    local rc=$?
-    local val
-    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
-    rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
-
-    local lbl="Preset Default"
-    case "$val" in
-        default) set_reg_extra_val "g_TextureFiltering" "" ;;
-        0) set_reg_extra_val "g_TextureFiltering" "0"; lbl="Nearest" ;;
-        1) set_reg_extra_val "g_TextureFiltering" "1"; lbl="Bilinear" ;;
-        2) set_reg_extra_val "g_TextureFiltering" "2"; lbl="Trilinear" ;;
-    esac
-
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "Texture Filter Updated" \
-        --msgbox "\n  [OK] Texture Filter set to: $lbl\n\n  Press A or Enter to continue." \
-        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-}
-
-do_select_shadows() {
-    dialog \
-        --backtitle "NFSU2 Graphic Tuner | Shadows: $SHADOW_LABEL" \
-        --title "Shadows" \
-        --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
-        --default-item "$CURRENT_SHADOW" \
-        --menu "\nCurrent: $SHADOW_LABEL" \
-        12 58 3 \
-        "default" "Preset Default" \
-        "0"       "Force OFF" \
-        "1"       "Force ON" \
-        2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-
-    local rc=$?
-    local val
-    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
-    rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
-
-    local lbl="Preset Default"
-    if [ "$val" = "default" ]; then
-        set_reg_extra_val "g_CarShadowEnable" ""
-    elif [ "$val" = "0" ]; then
-        set_reg_extra_val "g_CarShadowEnable" "0"
-        lbl="Force OFF"
-    else
-        set_reg_extra_val "g_CarShadowEnable" "1"
-        lbl="Force ON"
-    fi
-
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "Shadows Updated" \
-        --msgbox "\n  [OK] Shadows set to: $lbl\n\n  Press A or Enter to continue." \
-        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-}
-
-do_select_car_lighting() {
-    dialog \
-        --backtitle "NFSU2 Graphic Tuner | Car Lighting: $CAR_LIGHT_LABEL" \
-        --title "Car Lighting" \
-        --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
-        --default-item "$CURRENT_CAR_LIGHT" \
-        --menu "\nCurrent: $CAR_LIGHT_LABEL" \
-        12 58 3 \
-        "default" "Preset Default" \
-        "0"       "Force OFF" \
-        "1"       "Force ON" \
-        2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-
-    local rc=$?
-    local val
-    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
-    rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
-
-    local lbl="Preset Default"
-    if [ "$val" = "default" ]; then
-        set_reg_extra_val "g_CarLightingEnable" ""
-    elif [ "$val" = "0" ]; then
-        set_reg_extra_val "g_CarLightingEnable" "0"
-        lbl="Force OFF"
-    else
-        set_reg_extra_val "g_CarLightingEnable" "1"
-        lbl="Force ON"
-    fi
-
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "Car Lighting Updated" \
-        --msgbox "\n  [OK] Car Lighting set to: $lbl\n\n  Press A or Enter to continue." \
-        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-}
-
-do_select_road_reflect() {
-    dialog \
-        --backtitle "NFSU2 Graphic Tuner | Road Reflect: $ROAD_REFL_LABEL" \
-        --title "Road Reflect" \
-        --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
-        --default-item "$CURRENT_ROAD_REFL" \
-        --menu "\nCurrent: $ROAD_REFL_LABEL" \
-        12 58 3 \
-        "default" "Preset Default" \
-        "0"       "Force OFF" \
-        "1"       "Force ON" \
-        2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-
-    local rc=$?
-    local val
-    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
-    rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
-
-    local lbl="Preset Default"
-    if [ "$val" = "default" ]; then
-        set_reg_extra_val "g_RoadReflectionEnable" ""
-    elif [ "$val" = "0" ]; then
-        set_reg_extra_val "g_RoadReflectionEnable" "0"
-        lbl="Force OFF"
-    else
-        set_reg_extra_val "g_RoadReflectionEnable" "1"
-        lbl="Force ON"
-    fi
-
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "Road Reflect Updated" \
-        --msgbox "\n  [OK] Road Reflect set to: $lbl\n\n  Press A or Enter to continue." \
-        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-}
-
-do_tradeoffs_enable_all() {
-    set_cfg_key "NFSU2_HALF_REFLECT" "2"
-    del_cfg_key "NFSU2_DISTANT_AI_RATE"
-    del_cfg_key "NFSU2_DISTANT_AI_DIST"
-    set_cfg_key "NFSU2_CROWD" "0"
-    set_cfg_key "NFSU2_PARTICLES" "0"
-
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "Trade-offs Enabled" \
-        --msgbox "\n  [OK] Enabled all recommended trade-offs:\n\n  * Car Reflection : 1/2 Rate\n  * Crowd          : Force OFF\n  * Particles      : Force OFF\n\n  Press A or Enter to continue." \
-        12 56 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-}
-
-do_tradeoffs_reset_all() {
-    del_cfg_key "NFSU2_CAR_REFLECT"
-    del_cfg_key "NFSU2_HALF_REFLECT"
-    del_cfg_key "NFSU2_DISTANT_AI_RATE"
-    del_cfg_key "NFSU2_DISTANT_AI_DIST"
-    del_cfg_key "NFSU2_CROWD"
-    del_cfg_key "NFSU2_PARTICLES"
-
-    dialog --backtitle "NFSU2 Graphic Tuner" --title "Trade-offs Reset" \
-        --msgbox "\n  [OK] All Performance Trade-offs reset to default.\n\n  Press A or Enter to continue." \
-        9 58 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-}
-
-do_tradeoffs_menu() {
-    while true; do
-        scan_status
-        dialog \
-            --backtitle "NFSU2 Graphic Tuner | Performance Trade-offs" \
-            --title "Performance Trade-offs" \
-            --ok-label "Select" \
-            --cancel-label "Back" \
-            --menu "\nConfigure optional speed vs visual trade-offs:" \
-            15 58 4 \
-            "1" "Crowd Override      (${CROWD_LABEL})" \
-            "2" "Particles Override  (${PART_LABEL})" \
-            "3" "Enable All Recommended" \
-            "4" "Reset All to Default" \
-            2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-
-        local rc=$?
-        local pick
-        pick=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
-        rm -f "$CHOICE_TMP"
-
-        if [ $rc -ne 0 ] || [ -z "$pick" ]; then
-            break
-        fi
-
-        case "$pick" in
-            "1") do_select_crowd ;;
-            "2") do_select_particles ;;
-            "3") do_tradeoffs_enable_all ;;
-            "4") do_tradeoffs_reset_all ;;
-        esac
-    done
-}
-
 # ------------------------------------------------------------------------------
 # 6. Main Interactive Loop
 # ------------------------------------------------------------------------------
@@ -1373,27 +828,18 @@ while true; do
 
     dialog \
         --backtitle "NFSU2 Graphic Tuner | $NFSU2_DIR" \
-        --title "NFSU2 Graphic Tuner v1.4" \
+        --title "NFSU2 Graphic Tuner v1.5" \
         --default-item "$LAST_CHOICE" \
         --ok-label "Select" \
         --cancel-label "Exit" \
-        --menu "\nChoose a setting (or Exit):" \
-        20 62 10 \
+        --menu "\nRuntime-only settings (in-game Display options save automatically):" \
+        16 62 6 \
         "Graphics Profile" "${GFX_LABEL}" \
         "Resolution"       "${SCALE_LABEL}" \
         "FPS Limit"        "${CURRENT_FPS} FPS" \
         "Draw Distance"    "${VIS_LABEL}" \
         "Texture Size"     "${TEX_SIZE_LABEL}" \
-        "Texture Filter"   "${TEX_FILT_LABEL}" \
-        "World Detail"     "${WORLD_LOD_LABEL}" \
-        "Car Detail"       "${CAR_LOD_LABEL}" \
-        "Car Reflection"   "${REFL_LABEL}" \
-        "Car Headlights"   "${HEAD_LABEL}" \
-        "Roadside Crowd"   "${CROWD_LABEL}" \
-        "Particles"        "${PART_LABEL}" \
-        "Shadows"          "${SHADOW_LABEL}" \
-        "Car Lighting"     "${CAR_LIGHT_LABEL}" \
-        "Road Reflect"     "${ROAD_REFL_LABEL}" \
+        "Car Reflect Rate" "${REFL_LABEL}" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     RET=$?
@@ -1412,16 +858,7 @@ while true; do
         "FPS Limit")        do_select_fps ;;
         "Draw Distance")    do_select_draw_distance ;;
         "Texture Size")     do_select_texture_size ;;
-        "Texture Filter")   do_select_texture_filter ;;
-        "World Detail")     do_select_world_lod ;;
-        "Car Detail")       do_select_car_lod ;;
-        "Car Reflection")   do_select_half_reflect ;;
-        "Car Headlights")   do_select_headlights ;;
-        "Roadside Crowd")   do_select_crowd ;;
-        "Particles")        do_select_particles ;;
-        "Shadows")          do_select_shadows ;;
-        "Car Lighting")     do_select_car_lighting ;;
-        "Road Reflect")     do_select_road_reflect ;;
+        "Car Reflect Rate") do_select_half_reflect ;;
     esac
 done
 
