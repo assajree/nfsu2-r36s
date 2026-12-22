@@ -296,6 +296,7 @@ scan_status() {
     CURRENT_AI_MODELS="0"
     CURRENT_TRAF_MODELS="0"
     CURRENT_AI_LOD_PX="0"
+    CURRENT_PLR_LOD_PX="0"
 
     if [ -f "$CFG_FILE" ]; then
         local v
@@ -311,6 +312,7 @@ scan_status() {
         v="$(read_cfg_key NFSU2_AI_MAX_MODELS)";      [ -n "$v" ] && CURRENT_AI_MODELS="$v"
         v="$(read_cfg_key NFSU2_TRAFFIC_MAX_MODELS)"; [ -n "$v" ] && CURRENT_TRAF_MODELS="$v"
         v="$(read_cfg_key NFSU2_AI_LOD_PX)";          [ -n "$v" ] && CURRENT_AI_LOD_PX="$v"
+        v="$(read_cfg_key NFSU2_PLAYER_LOD_PX)";      [ -n "$v" ] && CURRENT_PLR_LOD_PX="$v"
     fi
 
     case "$CURRENT_GFX" in
@@ -435,6 +437,14 @@ scan_status() {
             *)           CURRENT_TRAF_DETAIL="0"; TRAF_DETAIL_LABEL="Full" ;;
         esac
     fi
+
+    case "$CURRENT_PLR_LOD_PX" in
+        "15")   PLR_DETAIL_LABEL="Lowest LOD (15px)" ;;
+        "30")   PLR_DETAIL_LABEL="Low LOD (30px)" ;;
+        "60")   PLR_DETAIL_LABEL="Medium LOD (60px)" ;;
+        ""|"0") CURRENT_PLR_LOD_PX="0"; PLR_DETAIL_LABEL="Full (Default)" ;;
+        *)      PLR_DETAIL_LABEL="LOD ${CURRENT_PLR_LOD_PX}px" ;;
+    esac
 }
 
 # ------------------------------------------------------------------------------
@@ -472,43 +482,55 @@ do_select_fps() {
 
 get_preset_preview() {
     local gfx="$1"
-    local p_title p_dist p_tex p_refl
+    local p_title p_dist p_tex p_refl p_ai p_traf
     case "$gfx" in
         potato_3)
             p_title="Potato"
             p_dist="Auto-Scale 400 items"
             p_tex="8px Clay"
             p_refl="OFF"
+            p_ai="Lowest LOD (15px)"
+            p_traf="Optimized"
             ;;
         potato_2)
             p_title="PS1"
             p_dist="Auto-Scale 450 items"
             p_tex="32px PS1"
             p_refl="OFF"
+            p_ai="Lowest LOD (15px)"
+            p_traf="Optimized"
             ;;
         potato_1)
             p_title="Lite"
             p_dist="Auto-Scale 500 items"
             p_tex="Low LOD"
             p_refl="OFF"
+            p_ai="Low LOD (30px)"
+            p_traf="Optimized"
             ;;
         performance)
             p_title="Fast 30 FPS"
             p_dist="Auto (200m)"
             p_tex="Full / Off"
             p_refl="OFF"
+            p_ai="Full"
+            p_traf="Full"
             ;;
         balanced)
             p_title="Balanced"
             p_dist="Auto (200m)"
             p_tex="Full / Off"
             p_refl="Static"
+            p_ai="Full"
+            p_traf="Full"
             ;;
         quality)
             p_title="High Quality"
             p_dist="Auto (200m)"
             p_tex="Full / Off"
             p_refl="Full"
+            p_ai="Full"
+            p_traf="Full"
             ;;
     esac
 
@@ -519,6 +541,8 @@ get_preset_preview() {
   Draw Distance    : ${p_dist}
   Texture Size     : ${p_tex}
   Car Reflect Rate : ${p_refl}
+  AI Racer Detail  : ${p_ai}
+  Traffic Detail   : ${p_traf}
  --------------------------------------------------
   [!] Custom overrides & in-game Display settings
       will reset to this preset.
@@ -543,6 +567,7 @@ clear_graphic_overrides() {
     del_cfg_key "NFSU2_AI_MAX_MODELS"
     del_cfg_key "NFSU2_TRAFFIC_MAX_MODELS"
     del_cfg_key "NFSU2_AI_LOD_PX"
+    del_cfg_key "NFSU2_PLAYER_LOD_PX"
     set_reg_extra_val "g_CarLodLevel" ""
     set_reg_extra_val "g_WorldLodLevel" ""
     set_reg_extra_val "g_TextureFiltering" ""
@@ -884,6 +909,27 @@ do_select_car_detail() {
             "30" "Low LOD (30px, complete car)" \
             "15" "Lowest LOD (15px, fastest)" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+    elif [ "$target" = "player" ]; then
+        title="Player Car Detail"
+        key_m="NFSU2_PLAYER_LOD_PX"
+        key_d=""
+        cur="$CURRENT_PLR_LOD_PX"
+        lbl_cur="$PLR_DETAIL_LABEL"
+
+        dialog \
+            --backtitle "NFSU2 Graphic Tuner | ${title}: ${lbl_cur}" \
+            --title "$title" \
+            --no-tags \
+            --ok-label "Apply" \
+            --cancel-label "Back" \
+            --default-item "$cur" \
+            --menu "\nCurrent: ${lbl_cur}\n(Garage/Customization always stays Full)" \
+            14 60 4 \
+            "0"  "Full (Default)" \
+            "60" "Medium LOD (60px)" \
+            "30" "Low LOD (30px)" \
+            "15" "Lowest LOD (15px, fastest)" \
+            2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
     else
         title="Traffic Car Detail"
         key_m="NFSU2_TRAFFIC_MAX_MODELS"
@@ -913,16 +959,17 @@ do_select_car_detail() {
     [ $rc -ne 0 ] || [ -z "$val" ] && return
 
     set_cfg_key "$key_m" "$val"
-    set_cfg_key "$key_d" "0"
+    [ -n "$key_d" ] && set_cfg_key "$key_d" "0"
     [ "$target" = "ai" ] && set_cfg_key "NFSU2_AI_MAX_MODELS" "0"
 
     local lbl
-    if [ "$target" = "ai" ]; then
+    if [ "$target" = "ai" ] || [ "$target" = "player" ]; then
         case "$val" in
             "15") lbl="Lowest LOD (15px)" ;;
             "30") lbl="Low LOD (30px)" ;;
             "60") lbl="Medium LOD (60px)" ;;
-            *)    lbl="Full (Default)" ;;
+            "0"|"") lbl="Full (Default)" ;;
+            *)    lbl="LOD ${val}px" ;;
         esac
     else
         lbl="Full"
@@ -948,13 +995,14 @@ while true; do
         --ok-label "Select" \
         --cancel-label "Exit" \
         --menu "\nRuntime-only settings (in-game Display options save automatically):" \
-        18 62 8 \
+        19 62 9 \
         "Graphics Profile"   "${GFX_LABEL}" \
         "Resolution"         "${SCALE_LABEL}" \
         "FPS Limit"          "${CURRENT_FPS} FPS" \
         "Draw Distance"      "${VIS_LABEL}" \
         "Texture Size"       "${TEX_SIZE_LABEL}" \
         "Car Reflect Rate"   "${REFL_LABEL}" \
+        "Player Car Detail"  "${PLR_DETAIL_LABEL}" \
         "AI Racer Detail"    "${AI_DETAIL_LABEL}" \
         "Traffic Car Detail" "${TRAF_DETAIL_LABEL}" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
@@ -976,6 +1024,7 @@ while true; do
         "Draw Distance")      do_select_draw_distance ;;
         "Texture Size")       do_select_texture_size ;;
         "Car Reflect Rate")   do_select_half_reflect ;;
+        "Player Car Detail")  do_select_car_detail "player" ;;
         "AI Racer Detail")    do_select_car_detail "ai" ;;
         "Traffic Car Detail") do_select_car_detail "traffic" ;;
     esac
