@@ -1,79 +1,30 @@
 ==============================================================================
-NFSU2 Thai & Controls Manager — All-in-One Suite for R36H / R36S (playOS / ArkOS)
+NFSU2 Settings v1.0 — All-in-One TUI Tool for R36H / R36S (playOS / ArkOS)
 ==============================================================================
 
-ชุดเครื่องมือจัดการภาษาไทย ปุ่มจอย และกราฟิกสำหรับ Need for Speed: Underground 2 บนเครื่อง R36H / R36S
-ประกอบด้วย 3 โปรแกรมหลัก:
-  1. NFSU2_Thai.sh     — ติดตั้ง/สลับภาษาไทย ซับไตเติล และ Fast Boot
-  2. NFSU2_Controls.sh — ตั้งค่าปุ่มจอย (Presets / Custom) และรีเซ็ตปุ่มในเซฟ
-  3. NFSU2_Graphics.sh — ปรับแต่งเฟรมเรต กราฟิก และ Performance Trade-offs (v1.1)
+เครื่องมือรวมศูนย์สำหรับตั้งค่า Need for Speed: Underground 2 บนเครื่อง R36H / R36S
+รวม 3 เครื่องมือเดิม (`NFSU2_Thai.sh`, `NFSU2_Controls.sh`, `NFSU2_Graphics.sh`)
+ไว้ในไฟล์เดียว (`NFSU2_Settings.sh`) เพื่อให้เมนู TOOLS เหลือเพียง 1 ไอคอน
 
-Patch Note v1.1 (NFSU2_Thai.sh):
+โครงสร้างเมนูหลัก (4 หมวด)
 ------------------------------------------------------------------------------
-- แก้ไขข้อความภาษาไทยบนหน้าจอขณะแข่ง (HUD) ที่ไม่แสดงผล เช่น ลำดับ, จำนวนรอบ,
-  โหมด Drag, ข้อความตอนเปลี่ยนเกียร์ และข้อความตอนแข่งจบ ให้แสดงภาษาไทยครบทุกโหมด
-- แก้ไขสระอิหายในคำว่า "เงิน:" และข้อความภาษาไทยขนาดเล็กบนหน้าจอให้แสดงผลชัดเจน
-- เพิ่มการรองรับปุ่มจอย (ปุ่ม X) เปิดใช้งาน GPS นำทางบนแผนที่ (World Map) ได้ทันที
-  และคืนค่าปุ่ม Y สำหรับตัวกรองไอคอนบนแผนที่
-- ปรับปรุงความลื่นไหลของวิดีโอคัตซีนและอินโทรในเกม แก้อาการกระตุก
+  1. Graphic   — Graphics Profile (Potato 1-3 / Performance / Balanced / Quality),
+                 Resolution, FPS Limit, Draw Distance, Texture Size,
+                 Car Reflect Rate, Player / AI / Traffic Car Detail
+  2. Controls  — PS2 Classic / Modern Trigger / Custom / Reset (Config & Save)
+  3. Language  — เลือกภาษา (English / Spanish / French / German / Italian / Thai*),
+                 Subtitles (On / Off / Auto), Install / Re-install / Uninstall Thai*
+  4. Other     — Skip / Restore Intro Movies (Fast Boot), Title Attract Mode
 
-คุณสมบัติหลัก (NFSU2_Thai.sh):
+* หมายเหตุ: ตัวเลือกภาษา `Thai` และเมนู Install / Re-install / Uninstall NFSU2 Thai
+  จะซ่อนอัตโนมัติหากไม่พบไฟล์ `Thailand.bin` / `LanguageTextures.bin`
+
+วิธีติดตั้ง (playOS / ArkOS / dArkOS)
 ------------------------------------------------------------------------------
-1. ติดตั้ง / ถอนการติดตั้งภาษาไทย (Install / Uninstall NFSU2 Thai):
-   - แพตช์ SPEED2.EXE และ engine binary ปลดล็อกฟอนต์ภาษาไทยและซับไตเติล
-   - เลือกเปิด/ปิด Fast Boot ข้ามโลโก้ EA/THX/Opening FMV เพื่อเข้า Title Screen ทันที
-   - สำรองไฟล์เดิมไว้ที่ /roms/ports/nfsu2/.backup_thai/ อย่างปลอดภัย
-   - ถอนการติดตั้งกู้คืนไฟล์ดั้งเดิมได้ 100%
-2. สลับภาษาได้ทันที (Switch Language: Thai <-> English):
-   - สลับระหว่างภาษาไทย (พร้อมซับไตเติล) กับภาษาอังกฤษดั้งเดิมได้ตลอดเวลา
-3. ควบคุมวิดีโออินโทร (Skip <-> Restore Intro Movies):
-   - เปิดหรือปิด Fast Boot ได้อย่างอิสระโดยไม่ต้องลงเกมใหม่
-
-คุณสมบัติหลัก (NFSU2_Controls.sh):
-------------------------------------------------------------------------------
-1. Quick Presets:
-   - PS2 Classic: ปุ่มสไตล์ PS2 สำหรับ R36H (B=เร่ง, Y=เบรก, A=เบรกมือ, X=มุมกล้อง/GPS)
-   - Modern Trigger: เร่งด้วย R2, เบรกด้วย L2, เบรกมือ A, ไนตรัส R1
-2. Full Custom Remapper:
-   - ปรับแต่งปุ่มขับรถได้อิสระ 9 ฟังก์ชัน (Throttle, Brake, E-Brake, Nitrous,
-     Shift Up/Down, Look Back, Camera, Reset Car)
-3. Reset Controls (Config & Save):
-   - Reset -> Config: ล้าง controls.cfg และค่า SDL_GAMECONTROLLERCONFIG ใน nfsu2.cfg
-   - Reset -> Save  : รีเซ็ตการตั้งค่าปุ่มในเซฟเกมพร้อมคำนวณค่าตรวจสอบใหม่
-                      โดยรักษาความคืบหน้า รถ และเงินในเซฟไว้ครบ 100%
-
-คุณสมบัติหลัก (NFSU2_Graphics.sh v1.1):
-------------------------------------------------------------------------------
-1. Frame Rate Limit: เลือกจำกัดเฟรมเรต (20 / 30 / 60 FPS)
-2. Graphics Profile: เลือกโปรไฟล์กราฟิก (Ultra Performance / Performance / Balanced / Quality)
-   โดยยังคงค่า Performance Trade-offs ที่ตั้งไว้เดิมทั้งหมด
-3. Performance Trade-offs: ปรับลดงานที่ไม่จำเป็นเพื่อช่วยให้เกมลื่นขึ้น
-   - Car Reflection Rate : ลดความถี่การอัปเดตเงาสะท้อนบนตัวรถขณะขับ (OFF / 1/2 / 1/3 / 1/4 Rate)
-   - Distant AI Throttle : ลดภาระการคำนวณรถ AI ที่อยู่ไกล (OFF / 1/2 >45m / 1/3 >45m / 1/2 >30m)
-   - Crowd Override      : บังคับเปิดหรือปิดคนดูข้างสนามทับค่าโปรไฟล์
-   - Particles Override  : บังคับเปิดหรือปิดควันยางและประกายไฟทับค่าโปรไฟล์
-   - มีปุ่มลัด Enable All Recommended (เปิดชุดแนะนำครบทั้ง 4 ตัว) และ Reset All to Default
-
-มาตรฐาน PortMaster & playOS (Zero fb0_mirror, Flat Side-by-Side):
-------------------------------------------------------------------------------
-- รองรับทั้ง /roms/ports/ (เป้าหมายหลัก) และ /roms/tools/
-- โครงสร้างโฟลเดอร์แบบ Side-by-Side ชั้นเดียว (Flat 1-Level, no app/)
-- ใช้ Native /dev/tty1 Console + gptokeyb รองรับการกดปุ่มแบบ Dynamic A/B ตาม playfe
-- ซ่อนโฟลเดอร์ข้อมูลอัตโนมัติด้วย Stem-Matching (nfsu2thai) เมนูไม่รก
-
-วิธีติดตั้งใช้งานบนเครื่อง R36H / R36S:
-------------------------------------------------------------------------------
-[วิธีที่ 1 - แนะนำ] ติดตั้งใน Ports (/roms/ports/):
-  คัดลอกไฟล์ต่อไปนี้ไปไว้ที่ /roms/ports/ (หรือ /roms/tools/ สำหรับตัวตั้งค่าที่ต้องการ)
-    - NFSU2_Thai.sh
-    - NFSU2_Controls.sh
-    - NFSU2_Graphics.sh
-    - images/NFSU2_Thai-thumb.png
-    - images/NFSU2_Controls-thumb.png
-    - images/NFSU2_Graphics-thumb.png
-    - โฟลเดอร์ nfsu2thai/
-
-[วิธีที่ 2] ติดตั้งใน Tools (/roms/tools/):
-  คัดลอกทั้งโฟลเดอร์ nfsu2_thai ไปไว้ที่:
-    /roms/tools/nfsu2_thai/
-==============================================================================
+1. คัดลอกไฟล์ไปที่ `/roms/tools/`:
+   - `NFSU2_Settings.sh`
+   - `images/NFSU2_Settings-thumb.png` -> `/roms/tools/images/NFSU2_Settings-thumb.png`
+2. (ตัวเลือก) หากมีไฟล์ภาษาไทยที่ถูกต้องตามกฎหมาย สามารถวาง `Thailand.bin` และ
+   `LanguageTextures.bin` ไว้ที่ `/roms/tools/nfsu2thai/gamedata/LANGUAGES/`
+   เพื่อให้เมนูติดตั้ง/สลับภาษาไทยปรากฏอัตโนมัติ
+3. เปิด **NFSU2 Settings** จากเมนู **TOOLS** บนเครื่อง

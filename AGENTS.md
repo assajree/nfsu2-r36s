@@ -212,7 +212,6 @@ The launcher script inspects `gamedata/SPEED2.EXE` and matches its exact byte si
 ├── patch_thailand_bin.py                <- Modular patcher for Thailand.bin
 ├── patch_gps.py                         <- Modular patcher for Joypad GPS & Space
 ├── build_copypaste_pack.py / .ps1       <- Standalone drop-in copy-paste pack builder
-├── build_tools_pack.py / .ps1           <- playOS TOOLS distribution pack builder
 ├── NFSU2-thumb.png                      <- Game cover art (512x512)
 ├── ports/                               <- Mirrored /roms/ports/ tree
 │   ├── NFSU2.sh                         <- Master launcher script
@@ -424,9 +423,6 @@ To support handheld users who cannot run Linux shell scripts or terminal tools o
   1. Extract `nfsu2_thai.zip` to `/roms/tools/` on the device MicroSD card (yielding `/roms/tools/nfsu2_thai/`).
   2. Launch `NFSU2_Thai.sh` directly (via playOS File Manager or ArkOS Tools menu).
   3. The TUI manager handles installation, language switching, fast boot, and uninstallation dynamically in real-time.
-* **Build Scripts**:
-  * Run `python build_tools_pack.py` (Linux / Cross-platform) or `powershell -File build_tools_pack.ps1` (Windows native).
-  * Automatically packages `tools/nfsu2_thai` into `dist/nfsu2_thai.zip` completely within this project.
 
 
 ---
