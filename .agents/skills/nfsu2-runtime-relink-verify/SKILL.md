@@ -78,6 +78,12 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
 * **60 FPS Cap Benchmark & Physics Note (URL Race, 1 Player + 5 AI, `potato_1`, `Traffic=6`):**
   * Close AI: `Full/Full` = `40.1–41.7 FPS` (`445–453` draws/f), `30px/15px` = `36.4–41.9 FPS`, `60px/15px` = `42.6–46.4 FPS`, `15px/15px` = **`47.4–49.6 FPS`** (`313–331` draws/f, **+7.5–8.5 FPS**). Only `15px` drops AI models down to `0.3–0.6`/car.
   * Running with `NFSU2_FPS=60` can trigger occasional AI physics launch/rocket glitches; keep `NFSU2_FPS=30` for normal gameplay.
+* **AI Shadow/Reflection Guards & A/B Toggles (`hud_half.c` / `recomp_0034.c`):**
+  * Inside `sub_00620860`, `g_CarShadowEnable` (`0x00870CC0`) gates both the projected shadow (`0x006216C8` -> `sub_0060D250` when `> 1`) and the under-car shadow blob (`0x00621E83` when `!= 0`). `cdRunCarRender()` already zeroes `0x00870CC0`, `0x00870CB8` (`g_CarEnvironmentMapEnable`), and `0x00870CC8` when `level >= 1` (`NFSU2_AI_LOD_PX > 0`).
+  * `NFSU2_AI_SHADOW=0|1` and `NFSU2_AI_REFLECT=0|1|low` (`low` clamps `<= 1`) expose independent A/B control for AI racers without altering the player car.
+* **Start Grid Benchmark (`potato_1`, `NFSU2_FPS=60`):**
+  * `AI_LOD_PX=30` + `STYLE=soft` = `19.4–21.7 FPS` (`767–800 draws/f`, `models=10,051`).
+  * `AI_LOD_PX=15` + `STYLE=opaque_ps1` = **`27.2–27.8 FPS`** (`627–665 draws/f`, `models=488–1,292`).
 
 ## 2f. Dynamic VBO Ring Buffer & Particle Quad Batcher Invariants (`d3d9_gles` / `hud_half.c`)
 
@@ -108,6 +114,10 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
   * **4 Callers of `sub_00491E10`:** `sub_00492DD0` (`0x00492E4C`, world/icon emitters), `sub_00615A40` (`0x00616008`, wheel/tire particles via `sub_0061F880`/`sub_0061F920`), `sub_004330E0` (`0x004331FF`), and `sub_005DC230` (`0x005DC2E2`). In `sub_00439650`, `*(0x00890080) + idx*4 + 0x1C` is a surface/effect slot, **not** a car pointer.
   * **Preserve Race Icons & Ground Rings:** Wrap `sub_0061F880` (`recomp_0034_part_001.wrap.c`) with `g_inWheelEmitter = 1`, and apply `NFSU2_PARTICLES_AI` / `AI_DIST` culling **only** when `g_inWheelEmitter && !(g_partAlwaysOn && alwaysOn)`.
   * **Side-by-Side Bot Culling (Voronoi Nearest-Car):** Always install `ov_put(0x005B6FF0u, nfs_ov_physics_update)` on `v10` (keep physics scaling gated on `aiRate >= 2`) to track `aiPlayerPos` (`cls == 1`) and `g_botTrack[24]` (`cls == 2..4`) from frame 1. In `sub_00491E10`, treat an emitter as bot-owned if `d2 > plrRadiusSq` (`3.0 m`) **or** any active bot satisfies `bd2 < d2`.
+* **Smoke vs. Race Icon Identification & Per-`(tex, fx)` `MAX_QUADS` (`hud_half.c`, `sub_005C0AE0`):**
+  * `[NFSU2 PARTICLE TEX]` on R36H proved that **tire/launch smoke** accounts for `~92.7%` of quads (`cnt=51,950`), is **1:1 square** (`avgSz=(sx, sx)`), and bursts up to `178 quads/f`, whereas **floating street race event icons** are **2:1 non-square** (`avgSz=(2.86, 1.43)` / `(3.01, 1.51)`, low volume).
+  * `M32(tex + 4)` is always `1` and `fx` is a dynamic guest heap pointer — **never hardcode `fx` addresses**.
+  * `NFSU2_PARTICLES_MAX_QUADS` tracks counts **per-`(tex, fx)` per frame** (`NFSU2_QCAP_SLOTS=32`) and exempts non-square billboards (`|sx - sy| > 0.05 * max(sx, sy)`). Verified on R36H with `MAX_QUADS=32` (`44%` of launch smoke bursts skipped, `flushes=0.7`, race icons and ground rings 100% intact).
 
 ## 2. Bit-Exact Native C Porting from Lifted Code (`native_scene.c` / `native_math.c` / `world_cull.c` / `fx_cache.c`)
 
