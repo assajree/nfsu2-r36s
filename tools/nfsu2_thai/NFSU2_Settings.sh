@@ -360,6 +360,8 @@ gfx_scan_status() {
         v="$(read_cfg_key NFSU2_PARTICLES_ALPHA)";     CURRENT_PART_ALPHA="${v}"
         v="$(read_cfg_key NFSU2_PARTICLES_NEAR_CULL)"; CURRENT_PART_NEAR="${v}"
         v="$(read_cfg_key NFSU2_PARTICLES_OPAQUE)";    CURRENT_PART_OPAQUE="${v}"
+        v="$(read_cfg_key NFSU2_PARTICLES_AI)";        CURRENT_PART_AI="${v:-on}"
+        v="$(read_cfg_key NFSU2_PARTICLES_AI_DIST)";   CURRENT_PART_AI_DIST="${v:-0}"
         v="$(read_cfg_key NFSU2_PARTICLES_RAIN)";     CURRENT_PART_RAIN="${v}"
         v="$(read_cfg_key NFSU2_PARTICLES_PRIORITY)"; CURRENT_PART_PRIO="${v}"
         v="$(read_cfg_key NFSU2_PARTICLES_ALWAYSON)"; CURRENT_PART_ALWAYS="${v}"
@@ -1068,6 +1070,13 @@ menu_particles() {
         if [ -n "$CURRENT_PART_OPAQUE" ]; then
             if [ "$CURRENT_PART_OPAQUE" = "0" ]; then p_opq="Off"; else p_opq="On (${CURRENT_PART_OPAQUE})"; fi
         fi
+        local p_ai="On"
+        case "$CURRENT_PART_AI" in
+            half) p_ai="Half (50%)" ;;
+            off)  p_ai="Off" ;;
+        esac
+        local p_aidist="Off"
+        [ -n "$CURRENT_PART_AI_DIST" ] && [ "$CURRENT_PART_AI_DIST" != "0" ] && p_aidist="${CURRENT_PART_AI_DIST}m"
         local p_rain="${CURRENT_PART_RAIN:-preset}"
         [ "$p_rain" = "1" ] && p_rain="On"
         [ "$p_rain" = "0" ] && p_rain="Off"
@@ -1088,7 +1097,7 @@ menu_particles() {
             --ok-label "Select" \
             --cancel-label "Back" \
             --menu "\nTune particle density, cap, rain & GLES VBO streaming:" \
-            22 64 13 \
+            22 64 15 \
             "Preset"           "${PART_LABEL}" \
             "Smoke Style"      "${p_style}" \
             "Density %"        "${p_dens}" \
@@ -1099,6 +1108,8 @@ menu_particles() {
             "Alpha / Opacity"  "${p_alpha}" \
             "Near-Cam Cull"    "${p_near}" \
             "Opaque Smoke"     "${p_opq}" \
+            "Bot Particles"    "${p_ai}" \
+            "Bot Part Dist"    "${p_aidist}" \
             "Rain Effect"      "${p_rain}" \
             "Max Priority"     "${p_prio}" \
             "Always-On Bypass" "${p_alw}" \
@@ -1287,6 +1298,37 @@ menu_particles() {
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
+            "Bot Particles")
+                dialog --backtitle "NFSU2 Settings" --title "Bot / AI Particles" \
+                    --default-item "$CURRENT_PART_AI" --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nThrottle non-player emitters (keeps player car 100%):" 13 60 3 \
+                    "on"   "On (all bot particles)" \
+                    "half" "Half (50% bot particles)" \
+                    "off"  "Off (player car only)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_AI" "$VAL"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Bot Part Dist")
+                dialog --backtitle "NFSU2 Settings" --title "Bot Particle Cull Distance" \
+                    --default-item "$CURRENT_PART_AI_DIST" --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nDrop bot/distant emitters beyond distance:" 16 58 6 \
+                    "0"  "Off (unlimited)" \
+                    "15" "15 m (very aggressive)" \
+                    "20" "20 m (recommended)" \
+                    "30" "30 m (balanced)" \
+                    "45" "45 m (far only)" \
+                    "60" "60 m (very far)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_AI_DIST" "$VAL"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
             "Rain Effect")
                 dialog --backtitle "NFSU2 Settings" --title "Rain Effect" \
                     --ok-label "Save" --cancel-label "Back" \
@@ -1349,6 +1391,8 @@ menu_particles() {
                 del_cfg_key "NFSU2_PARTICLES_ALPHA"
                 del_cfg_key "NFSU2_PARTICLES_NEAR_CULL"
                 del_cfg_key "NFSU2_PARTICLES_OPAQUE"
+                del_cfg_key "NFSU2_PARTICLES_AI"
+                del_cfg_key "NFSU2_PARTICLES_AI_DIST"
                 del_cfg_key "NFSU2_PARTICLES_RAIN"
                 del_cfg_key "NFSU2_PARTICLES_PRIORITY"
                 del_cfg_key "NFSU2_PARTICLES_ALWAYSON"
