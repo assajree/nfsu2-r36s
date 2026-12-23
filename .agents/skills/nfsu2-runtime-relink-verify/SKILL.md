@@ -27,6 +27,7 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
 * **Single-File Guest Re-Wrap Gotchas:**
   * When cloning a cached guest dir via `cp -al`, always `rm -f` destination `.wrap.c` and `.o` **before** `cp`/`sed -i` so hardlinked source directories remain intact.
   * `.flags` in `/work/guest-v10-*` **already starts with `aarch64-linux-gnu-gcc`**. Invoke `$FLAGS -c <file> -o <out>` directly — never prefix with `$CC`.
+  * `.flags` in `/work/guest-v10-*` contains literal `ROOT` and `PCRECOMP` placeholders — expand with `sed -e "s|ROOT|/work/nfsu2-v10|g" -e "s|PCRECOMP|/work/pcrecomp|g" "$G/.flags"` before invoking `$FLAGS -c`.
 * **Develop Branch Patchers:** On relinked `develop` builds (which already wrap `sub_0050CEF0` / `sub_005535F0` natively), do not run `patch_subtitles.py` (it fails to locate the lifted branch); deploy `nfsu2-v10.aarch64` directly.
 * When committing in `source/nfsu2-recompiled-r36s`, if `git commit` reports `Author identity unknown`, read the branch author via `git log -n 1 --format="%an <%ae>"` and pass `-c user.name=... -c user.email=...`.
 
@@ -102,6 +103,11 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
   * `near_cull=3.0m` drops rear-tire burnout/launch smoke behind the chase camera; keep `1.5m` for `dense`/`opaque_ps1`.
 * **Do Not Defer `sub_005CDE20()` Across `EndScene`:** Hooking `method 42` (`EndScene`) in `d3d9_render_thread.inc` next to `createTextureAsync` misses the actual queued path, leaving `flushes=0.0` and hiding all smoke + race icons. Always flush inside `sub_005CDE20()`.
 * **Outer Repo Staging:** `ports/NFSU2.sh` is tracked despite `ports` in `.gitignore`; use `git add -u <files>` when committing outer-repo changes.
+* **AI/Bot Wheel Particle Culling (`sub_00491E10` / `sub_0061F880` / `nfs_ov_physics_update`, `v10`):**
+  * **Emitter Offset:** `emitter + 0x70..0x78` is world position (`m[3][0..2]`, verified via `sub_0043CE80(ebx + 0x70)`); `emitter + 0x80..0x88` is **velocity** (comparing `+0x80` against `aiPlayerPos` yields `d2 ≈ 6.9M` and drops 100% of emitters including the player's).
+  * **4 Callers of `sub_00491E10`:** `sub_00492DD0` (`0x00492E4C`, world/icon emitters), `sub_00615A40` (`0x00616008`, wheel/tire particles via `sub_0061F880`/`sub_0061F920`), `sub_004330E0` (`0x004331FF`), and `sub_005DC230` (`0x005DC2E2`). In `sub_00439650`, `*(0x00890080) + idx*4 + 0x1C` is a surface/effect slot, **not** a car pointer.
+  * **Preserve Race Icons & Ground Rings:** Wrap `sub_0061F880` (`recomp_0034_part_001.wrap.c`) with `g_inWheelEmitter = 1`, and apply `NFSU2_PARTICLES_AI` / `AI_DIST` culling **only** when `g_inWheelEmitter && !(g_partAlwaysOn && alwaysOn)`.
+  * **Side-by-Side Bot Culling (Voronoi Nearest-Car):** Always install `ov_put(0x005B6FF0u, nfs_ov_physics_update)` on `v10` (keep physics scaling gated on `aiRate >= 2`) to track `aiPlayerPos` (`cls == 1`) and `g_botTrack[24]` (`cls == 2..4`) from frame 1. In `sub_00491E10`, treat an emitter as bot-owned if `d2 > plrRadiusSq` (`3.0 m`) **or** any active bot satisfies `bd2 < d2`.
 
 ## 2. Bit-Exact Native C Porting from Lifted Code (`native_scene.c` / `native_math.c` / `world_cull.c` / `fx_cache.c`)
 
@@ -136,6 +142,7 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
 1. **Passwordless SSH/SCP (`ssh r36h`):**
    - The Linux host `~/.ssh/config` has `Host r36h playos playos.local 192.168.1.47` configured with ED25519 key auth (`ark`), static IP on `svvv_5g`, `avahi-daemon` (`playos.local`), and Wi-Fi Power Save disabled.
    - If `ssh r36h` (`192.168.1.47`) fails with `No route to host`, fall back to `ssh ark@playos.local` (mDNS) before running `setup_playos_net.py`.
+   - If `ssh ark@playos.local` fails with `Connection timed out` or `No route to host`, run `ping -c 2 -W 2 playos.local` first to wake ARP/Wi-Fi before retrying or falling back to `setup_playos_net.py`.
    - If playOS is freshly flashed/reinstalled or `ssh r36h` fails, run `python3 /mnt/d/r36h/nfsu2/setup_playos_net.py` once to auto-discover the device and re-apply all network/SSH settings.
 2. **Deploy & Verify via `scp` / `ssh r36h`:**
    - Back up `/roms/ports/nfsu2/nfsu2.aarch64.v10` to `.bak_stock` once before overwriting both `nfsu2.aarch64.v10` and `nfsu2.aarch64`.
