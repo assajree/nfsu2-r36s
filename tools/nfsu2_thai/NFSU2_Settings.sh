@@ -334,6 +334,11 @@ gfx_scan_status() {
     CURRENT_TRAF_MODELS="0"
     CURRENT_AI_LOD_PX="0"
     CURRENT_PLR_LOD_PX="0"
+    CURRENT_AI_HI_CNT=""
+    CURRENT_AI_HI_DIST="10"
+    CURRENT_AI_FAR_PX="15"
+    CURRENT_AI_SHADOW="0"
+    CURRENT_AI_REFLECT="0"
 
     if [ -f "$CFG_FILE" ]; then
         local v
@@ -350,6 +355,11 @@ gfx_scan_status() {
         v="$(read_cfg_key NFSU2_TRAFFIC_MAX_MODELS)"; [ -n "$v" ] && CURRENT_TRAF_MODELS="$v"
         v="$(read_cfg_key NFSU2_AI_LOD_PX)";          [ -n "$v" ] && CURRENT_AI_LOD_PX="$v"
         v="$(read_cfg_key NFSU2_PLAYER_LOD_PX)";      [ -n "$v" ] && CURRENT_PLR_LOD_PX="$v"
+        v="$(read_cfg_key NFSU2_AI_HI_LOD_COUNT)";    CURRENT_AI_HI_CNT="${v}"
+        v="$(read_cfg_key NFSU2_AI_HI_LOD_DIST)";     [ -n "$v" ] && CURRENT_AI_HI_DIST="$v"
+        v="$(read_cfg_key NFSU2_AI_FAR_LOD_PX)";      [ -n "$v" ] && CURRENT_AI_FAR_PX="$v"
+        v="$(read_cfg_key NFSU2_AI_SHADOW)";          [ -n "$v" ] && CURRENT_AI_SHADOW="$v"
+        v="$(read_cfg_key NFSU2_AI_REFLECT)";         [ -n "$v" ] && CURRENT_AI_REFLECT="$v"
         v="$(read_cfg_key NFSU2_PARTICLES_PRESET)";   CURRENT_PART_PRESET="${v:-auto}"
         v="$(read_cfg_key NFSU2_PARTICLES_DENSITY)";  CURRENT_PART_DENSITY="${v}"
         v="$(read_cfg_key NFSU2_PARTICLES_MAX_FRAME)"; CURRENT_PART_MAX="${v}"
@@ -1043,6 +1053,128 @@ do_select_car_detail() {
 }
 
 
+menu_ai_detail() {
+    local LAST="Near LOD"
+    while true; do
+        gfx_scan_status
+        local a_near="$AI_DETAIL_LABEL"
+        local a_cnt="Off (All same)"
+        [ -n "$CURRENT_AI_HI_CNT" ] && [ "$CURRENT_AI_HI_CNT" != "-1" ] && a_cnt="Top ${CURRENT_AI_HI_CNT} in front"
+        local a_dist="${CURRENT_AI_HI_DIST:-10} m"
+        local a_far="${CURRENT_AI_FAR_PX:-15} px"
+        [ "$CURRENT_AI_FAR_PX" = "0" ] && a_far="Full (0)"
+        local a_sh="Off (0)"
+        [ "$CURRENT_AI_SHADOW" = "1" ] && a_sh="On (1)"
+        local a_rf="Off (0)"
+        [ "$CURRENT_AI_REFLECT" = "1" ] && a_rf="On (1)"
+        [ "$CURRENT_AI_REFLECT" = "low" ] && a_rf="Low"
+
+        dialog \
+            --backtitle "NFSU2 Settings | AI Racer Detail" \
+            --title "AI Racer Detail (Front-Priority)" \
+            --default-item "$LAST" \
+            --ok-label "Select" \
+            --cancel-label "Back" \
+            --menu "\nNearest front AI cars use Near LOD; others/behind use Far LOD:" \
+            16 64 6 \
+            "Near LOD"        "$a_near" \
+            "Near Count"      "$a_cnt" \
+            "Near Distance"   "$a_dist" \
+            "Far/Behind LOD"  "$a_far" \
+            "AI Shadow"       "$a_sh" \
+            "AI Reflection"   "$a_rf" \
+            2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+
+        local rc=$?
+        local ch
+        ch=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+        rm -f "$CHOICE_TMP"
+        [ $rc -ne 0 ] || [ -z "$ch" ] && break
+        LAST="$ch"
+
+        local val
+        case "$ch" in
+            "Near LOD")
+                do_select_car_detail "ai"
+                ;;
+            "Near Count")
+                dialog --backtitle "NFSU2 Settings" --title "AI Near Count (In Front)" \
+                    --no-tags --ok-label "Apply" --cancel-label "Back" \
+                    --default-item "${CURRENT_AI_HI_CNT:--1}" \
+                    --menu "\nMax nearest AI cars IN FRONT allowed Near LOD:" \
+                    15 58 6 \
+                    "-1" "Off (All AI use Near LOD)" \
+                    "0"  "0 cars (All AI use Far LOD)" \
+                    "1"  "1 car (Fastest + hero rival)" \
+                    "2"  "2 cars (Balanced)" \
+                    "3"  "3 cars" \
+                    "4"  "4 cars" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                rc=$?; val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n'); rm -f "$CHOICE_TMP"
+                if [ $rc -eq 0 ] && [ -n "$val" ]; then
+                    if [ "$val" = "-1" ]; then del_cfg_key "NFSU2_AI_HI_LOD_COUNT"
+                    else set_cfg_key "NFSU2_AI_HI_LOD_COUNT" "$val"; fi
+                fi
+                ;;
+            "Near Distance")
+                dialog --backtitle "NFSU2 Settings" --title "AI Near Distance" \
+                    --no-tags --ok-label "Apply" --cancel-label "Back" \
+                    --default-item "${CURRENT_AI_HI_DIST:-10}" \
+                    --menu "\nMax distance ahead of player for Near LOD:" \
+                    14 58 5 \
+                    "5"  "5 m (Very short)" \
+                    "10" "10 m (Recommended)" \
+                    "15" "15 m" \
+                    "20" "20 m" \
+                    "30" "30 m" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                rc=$?; val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n'); rm -f "$CHOICE_TMP"
+                [ $rc -eq 0 ] && [ -n "$val" ] && set_cfg_key "NFSU2_AI_HI_LOD_DIST" "$val"
+                ;;
+            "Far/Behind LOD")
+                dialog --backtitle "NFSU2 Settings" --title "AI Far / Behind LOD" \
+                    --no-tags --ok-label "Apply" --cancel-label "Back" \
+                    --default-item "${CURRENT_AI_FAR_PX:-15}" \
+                    --menu "\nLOD for AI cars behind player or beyond distance:" \
+                    13 58 4 \
+                    "15" "Lowest LOD (15px, fastest)" \
+                    "30" "Low LOD (30px)" \
+                    "60" "Medium LOD (60px)" \
+                    "0"  "Full (Default)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                rc=$?; val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n'); rm -f "$CHOICE_TMP"
+                [ $rc -eq 0 ] && [ -n "$val" ] && set_cfg_key "NFSU2_AI_FAR_LOD_PX" "$val"
+                ;;
+            "AI Shadow")
+                dialog --backtitle "NFSU2 Settings" --title "AI Car Shadow" \
+                    --no-tags --ok-label "Apply" --cancel-label "Back" \
+                    --default-item "${CURRENT_AI_SHADOW:-0}" \
+                    --menu "\nToggle shadow for AI cars (player stays full):" \
+                    11 54 2 \
+                    "0" "Off (Faster)" \
+                    "1" "On" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                rc=$?; val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n'); rm -f "$CHOICE_TMP"
+                [ $rc -eq 0 ] && [ -n "$val" ] && set_cfg_key "NFSU2_AI_SHADOW" "$val"
+                ;;
+            "AI Reflection")
+                dialog --backtitle "NFSU2 Settings" --title "AI Car Reflection" \
+                    --no-tags --ok-label "Apply" --cancel-label "Back" \
+                    --default-item "${CURRENT_AI_REFLECT:-0}" \
+                    --menu "\nToggle reflection for AI cars (player stays full):" \
+                    12 54 3 \
+                    "0"   "Off (Faster)" \
+                    "low" "Low" \
+                    "1"   "On" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                rc=$?; val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n'); rm -f "$CHOICE_TMP"
+                [ $rc -eq 0 ] && [ -n "$val" ] && set_cfg_key "NFSU2_AI_REFLECT" "$val"
+                ;;
+        esac
+    done
+}
+
+
 menu_particles() {
     local LAST="Preset"
     while true; do
@@ -1449,7 +1581,7 @@ menu_graphic() {
             "Texture Size")       do_select_texture_size ;;
             "Car Reflect Rate")   do_select_half_reflect ;;
             "Player Car Detail")  do_select_car_detail "player" ;;
-            "AI Racer Detail")    do_select_car_detail "ai" ;;
+            "AI Racer Detail")    menu_ai_detail ;;
             "Traffic Car Detail") do_select_car_detail "traffic" ;;
             "Particle System")    menu_particles ;;
         esac
