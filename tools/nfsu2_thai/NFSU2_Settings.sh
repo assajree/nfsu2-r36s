@@ -373,6 +373,10 @@ gfx_scan_status() {
         v="$(read_cfg_key NFSU2_PARTICLES_AI)";        CURRENT_PART_AI="${v:-on}"
         v="$(read_cfg_key NFSU2_PARTICLES_AI_DIST)";   CURRENT_PART_AI_DIST="${v:-0}"
         v="$(read_cfg_key NFSU2_PARTICLES_RAIN)";     CURRENT_PART_RAIN="${v}"
+        v="$(read_cfg_key NFSU2_RAIN_DENSITY)";       CURRENT_RAIN_DENS="${v:-30}"
+        v="$(read_cfg_key NFSU2_FORCE_RAIN)";         CURRENT_FORCE_RAIN="${v:-0}"
+        v="$(read_cfg_key NFSU2_STRETCH_RATE)";       CURRENT_STRETCH_RATE="${v:-4}"
+        v="$(read_cfg_key NFSU2_STRETCH_RECT)";       CURRENT_STRETCH_RECT="${v:-1}"
         v="$(read_cfg_key NFSU2_PARTICLES_PRIORITY)"; CURRENT_PART_PRIO="${v}"
         v="$(read_cfg_key NFSU2_PARTICLES_ALWAYSON)"; CURRENT_PART_ALWAYS="${v}"
         v="$(read_cfg_key NFSU2_VBO_STREAM)";         CURRENT_VBO_STREAM="${v:-2}"
@@ -1222,6 +1226,11 @@ menu_particles() {
             0) p_vbo="Legacy SubData (0)" ;;
         esac
 
+        local p_rain_d="${CURRENT_RAIN_DENS:-30}%"
+        local p_frain="Off"
+        [ "$CURRENT_FORCE_RAIN" = "1" ] && p_frain="On (always rain)"
+        local p_srate="1/${CURRENT_STRETCH_RATE:-4} frames"
+        [ "$CURRENT_STRETCH_RECT" = "0" ] && p_srate="Off (black risk)"
         dialog \
             --backtitle "NFSU2 Settings | Particles | $NFSU2_DIR" \
             --title "Particle System Settings" \
@@ -1243,6 +1252,9 @@ menu_particles() {
             "Bot Particles"    "${p_ai}" \
             "Bot Part Dist"    "${p_aidist}" \
             "Rain Effect"      "${p_rain}" \
+            "Rain Density %"   "${p_rain_d}" \
+            "Force Rain"       "${p_frain}" \
+            "Lens Drop Rate"   "${p_srate}" \
             "Max Priority"     "${p_prio}" \
             "Always-On Bypass" "${p_alw}" \
             "VBO Stream Mode"  "${p_vbo}" \
@@ -1278,6 +1290,10 @@ menu_particles() {
                             del_cfg_key "NFSU2_PARTICLES_MAX_FRAME"
                             del_cfg_key "NFSU2_PARTICLES_MAX_QUADS"
                             del_cfg_key "NFSU2_PARTICLES_RAIN"
+                del_cfg_key "NFSU2_RAIN_DENSITY"
+                del_cfg_key "NFSU2_FORCE_RAIN"
+                del_cfg_key "NFSU2_STRETCH_RATE"
+                del_cfg_key "NFSU2_STRETCH_RECT"
                             del_cfg_key "NFSU2_PARTICLES_PRIORITY"
                             del_cfg_key "NFSU2_PARTICLES_ALWAYSON"
                         fi
@@ -1473,6 +1489,53 @@ menu_particles() {
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
+            "Rain Density %")
+                dialog --backtitle "NFSU2 Settings" --title "Rain Density" \
+                    --default-item "${CURRENT_RAIN_DENS:-30}" --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nActive rain drops (% of 400):" 16 56 7 \
+                    "100" "100% (400 drops - PC default)" \
+                    "75"  "75%  (300 drops)" \
+                    "50"  "50%  (200 drops)" \
+                    "40"  "40%  (160 drops)" \
+                    "30"  "30%  (120 drops - R36H 30 FPS)" \
+                    "20"  "20%  (80 drops - lightest)" \
+                    "0"   "0%   (Off)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_RAIN_DENSITY" "$VAL"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Force Rain")
+                dialog --backtitle "NFSU2 Settings" --title "Force Rain" \
+                    --default-item "${CURRENT_FORCE_RAIN:-0}" --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nForce rain on regardless of weather:" 12 56 2 \
+                    "0" "Off (normal weather)" \
+                    "1" "On  (always rain)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_FORCE_RAIN" "$VAL"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
+            "Lens Drop Rate")
+                dialog --backtitle "NFSU2 Settings" --title "Lens Drop Refraction Rate" \
+                    --default-item "${CURRENT_STRETCH_RATE:-4}" --ok-label "Save" --cancel-label "Back" \
+                    --menu "\nScreen copy refresh rate for glass drops:" 15 58 5 \
+                    "1" "Every frame (heaviest)" \
+                    "2" "Every 2nd frame (15 Hz)" \
+                    "3" "Every 3rd frame (10 Hz)" \
+                    "4" "Every 4th frame (recommended)" \
+                    "6" "Every 6th frame (lightest)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                if [ $? -eq 0 ]; then
+                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                    [ -n "$VAL" ] && set_cfg_key "NFSU2_STRETCH_RECT" "1" && set_cfg_key "NFSU2_STRETCH_RATE" "$VAL"
+                fi
+                rm -f "$CHOICE_TMP"
+                ;;
             "Max Priority")
                 dialog --backtitle "NFSU2 Settings" --title "Max Emitter Priority" \
                     --ok-label "Save" --cancel-label "Back" \
@@ -1526,6 +1589,10 @@ menu_particles() {
                 del_cfg_key "NFSU2_PARTICLES_AI"
                 del_cfg_key "NFSU2_PARTICLES_AI_DIST"
                 del_cfg_key "NFSU2_PARTICLES_RAIN"
+                del_cfg_key "NFSU2_RAIN_DENSITY"
+                del_cfg_key "NFSU2_FORCE_RAIN"
+                del_cfg_key "NFSU2_STRETCH_RATE"
+                del_cfg_key "NFSU2_STRETCH_RECT"
                 del_cfg_key "NFSU2_PARTICLES_PRIORITY"
                 del_cfg_key "NFSU2_PARTICLES_ALWAYSON"
                 del_cfg_key "NFSU2_VBO_STREAM"
