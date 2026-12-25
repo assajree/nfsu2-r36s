@@ -328,6 +328,9 @@ gfx_scan_status() {
     CURRENT_SCALE=""
     CURRENT_REFL="0"
     CURRENT_POTATO="default"
+    CURRENT_BLDG_LOD="auto"
+    CURRENT_TOON="0"
+    CURRENT_TOON_STYLE="lum"
     CURRENT_AI_DETAIL="0"
     CURRENT_TRAF_DETAIL="0"
     CURRENT_AI_MODELS="0"
@@ -349,6 +352,9 @@ gfx_scan_status() {
         v="$(read_cfg_key NFSU2_RENDER_SCALE)";       [ -n "$v" ] && CURRENT_SCALE="$v"
         v="$(read_cfg_key NFSU2_HALF_REFLECT)";       [ -n "$v" ] && CURRENT_REFL="$v"
         v="$(read_cfg_key NFSU2_POTATO)";             [ -n "$v" ] && CURRENT_POTATO="$v"
+        v="$(read_cfg_key NFSU2_POTATO_NEAR_DIST)";   [ -n "$v" ] && CURRENT_BLDG_LOD="$v"
+        v="$(read_cfg_key NFSU2_TOON)";               [ -n "$v" ] && CURRENT_TOON="$v"
+        v="$(read_cfg_key NFSU2_TOON_STYLE)";         [ -n "$v" ] && CURRENT_TOON_STYLE="$v"
         v="$(read_cfg_key NFSU2_AI_CAR_DETAIL)";      [ -n "$v" ] && CURRENT_AI_DETAIL="$v"
         v="$(read_cfg_key NFSU2_TRAFFIC_DETAIL)";     [ -n "$v" ] && CURRENT_TRAF_DETAIL="$v"
         v="$(read_cfg_key NFSU2_AI_MAX_MODELS)";      [ -n "$v" ] && CURRENT_AI_MODELS="$v"
@@ -393,6 +399,7 @@ gfx_scan_status() {
 
     case "$CURRENT_GFX" in
         potato_3)    GFX_LABEL="Potato" ;;
+        anime)       GFX_LABEL="Anime" ;;
         potato_2)    GFX_LABEL="PS1" ;;
         potato_1)    GFX_LABEL="Lite" ;;
         performance) GFX_LABEL="Fast 30 FPS" ;;
@@ -406,6 +413,7 @@ gfx_scan_status() {
         potato_1) def_dist="200"; def_budget="500"; def_scale="1.0" ;;
         potato_2) def_dist="200"; def_budget="450"; def_scale="1.0" ;;
         potato_3) def_dist="200"; def_budget="400"; def_scale="1.0" ;;
+        anime)    def_dist="200"; def_budget="400"; def_scale="1.0" ;;
     esac
 
     local eff_dist="$CURRENT_DIST" eff_budget="$CURRENT_BUDGET"
@@ -457,6 +465,7 @@ gfx_scan_status() {
     local p_refl="OFF" p_tex="Full"
     case "$CURRENT_GFX" in
         potato_3)    p_refl="OFF";    p_tex="8px" ;;
+        anime)       p_refl="OFF";    p_tex="8px" ;;
         potato_2)    p_refl="OFF";    p_tex="32px" ;;
         potato_1)    p_refl="OFF";    p_tex="Low LOD" ;;
         performance) p_refl="OFF";    p_tex="Full" ;;
@@ -486,6 +495,25 @@ gfx_scan_status() {
         "3") TEX_SIZE_LABEL="8px Clay" ;;
         *)   CURRENT_POTATO="default"; TEX_SIZE_LABEL="Preset (${p_tex})" ;;
     esac
+
+    case "$CURRENT_BLDG_LOD" in
+        "0")   BLDG_LOD_LABEL="Low Poly (0m)" ;;
+        "auto"|"") CURRENT_BLDG_LOD="auto"; BLDG_LOD_LABEL="Auto (0.6x)" ;;
+        *)     BLDG_LOD_LABEL="${CURRENT_BLDG_LOD}m" ;;
+    esac
+
+    case "$CURRENT_TOON_STYLE" in
+        "posterize"|"comic") CURRENT_TOON_STYLE="posterize"; TOON_STYLE_LABEL="Posterize" ;;
+        "anime")             TOON_STYLE_LABEL="Anime" ;;
+        *)                   CURRENT_TOON_STYLE="lum"; TOON_STYLE_LABEL="Lum" ;;
+    esac
+    if [ "$CURRENT_TOON" = "0" ] || [ -z "$CURRENT_TOON" ]; then
+        CURRENT_TOON="0"
+        TOON_LABEL="Off"
+    else
+        [ "$CURRENT_TOON" = "1" ] && CURRENT_TOON="4"
+        TOON_LABEL="${TOON_STYLE_LABEL} (${CURRENT_TOON}b)"
+    fi
 
     if [ "$CURRENT_AI_LOD_PX" != "0" ] && [ -n "$CURRENT_AI_LOD_PX" ]; then
         case "$CURRENT_AI_LOD_PX" in
@@ -568,6 +596,14 @@ get_preset_preview() {
             p_ai="Lowest LOD (15px)"
             p_traf="Optimized"
             ;;
+        anime)
+            p_title="Anime"
+            p_dist="Auto-Scale 400 + 0m bldg"
+            p_tex="8px Clay + Anime 2b"
+            p_refl="OFF"
+            p_ai="Front-2 Hi / Far 15px"
+            p_traf="Optimized"
+            ;;
         potato_2)
             p_title="PS1"
             p_dist="Auto-Scale 450 items"
@@ -628,6 +664,9 @@ EOF
 
 clear_graphic_overrides() {
     del_cfg_key "NFSU2_POTATO"
+    del_cfg_key "NFSU2_POTATO_NEAR_DIST"
+    del_cfg_key "NFSU2_TOON"
+    del_cfg_key "NFSU2_TOON_STYLE"
     del_cfg_key "NFSU2_DRAW_DIST"
     del_cfg_key "NFSU2_DRAW_BUDGET"
     del_cfg_key "NFSU2_RENDER_SCALE"
@@ -662,8 +701,9 @@ do_select_graphics() {
             --cancel-label "Back" \
             --default-item "$CURRENT_GFX" \
             --menu "\nCurrent: $GFX_LABEL" \
-            16 58 6 \
+            17 58 7 \
             "potato_3"    "Potato" \
+            "anime"       "Anime" \
             "potato_2"    "PS1" \
             "potato_1"    "Lite" \
             "performance" "Fast 30 FPS" \
@@ -961,6 +1001,149 @@ do_select_texture_size() {
         9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
 }
 
+do_select_building_lod() {
+    dialog \
+        --backtitle "NFSU2 Settings | Building LOD: $BLDG_LOD_LABEL" \
+        --title "Building LOD (Potato >= 1)" \
+        --no-tags \
+        --ok-label "Apply" \
+        --cancel-label "Back" \
+        --default-item "$CURRENT_BLDG_LOD" \
+        --menu "\nDistance where buildings switch from mid to low-poly (0x38):" \
+        16 62 6 \
+        "auto" "Auto (0.6x Draw Dist)" \
+        "0"    "0m - Forced Low Poly (Best FPS / Anime)" \
+        "30"   "30m - Low Poly close" \
+        "55"   "55m - Balanced" \
+        "80"   "80m - Medium" \
+        "120"  "120m - High" \
+        2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+
+    local rc=$?
+    local val
+    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
+    rm -f "$CHOICE_TMP"
+    [ $rc -ne 0 ] || [ -z "$val" ] && return
+
+    local lbl="Auto (0.6x)"
+    case "$val" in
+        auto) del_cfg_key "NFSU2_POTATO_NEAR_DIST" ;;
+        0)    set_cfg_key "NFSU2_POTATO_NEAR_DIST" "0"; lbl="Low Poly (0m)" ;;
+        *)    set_cfg_key "NFSU2_POTATO_NEAR_DIST" "$val"; lbl="${val}m" ;;
+    esac
+
+    dialog --backtitle "NFSU2 Settings" --title "Building LOD Updated" \
+        --msgbox "\n  [OK] Building LOD set to: $lbl\n\n  Press A or Enter to continue." \
+        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
+}
+
+menu_cartoon_style() {
+    local SUB_LAST="Toon Bands"
+    while true; do
+        gfx_scan_status
+        local bands_lbl="Off"
+        [ "$CURRENT_TOON" != "0" ] && bands_lbl="${CURRENT_TOON} bands"
+
+        dialog \
+            --backtitle "NFSU2 Settings | Cartoon Style: $TOON_LABEL" \
+            --title "Cartoon Style" \
+            --default-item "$SUB_LAST" \
+            --ok-label "Select" \
+            --extra-button --extra-label "Back" \
+            --cancel-label "Exit" \
+            --menu "\nConfigure cel-shaded / toon rendering (3D scene only):" \
+            13 58 2 \
+            "Toon Bands" "$bands_lbl" \
+            "Toon Style" "$TOON_STYLE_LABEL" \
+            2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+
+        local rc=$?
+        local choice
+        choice=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+        rm -f "$CHOICE_TMP"
+        [ $rc -eq 1 ] && exit 0
+        [ $rc -ne 0 ] || [ -z "$choice" ] && return
+        SUB_LAST="$choice"
+
+        case "$choice" in
+            "Toon Bands")
+                dialog \
+                    --backtitle "NFSU2 Settings | Toon Bands: $bands_lbl" \
+                    --title "Toon Bands" \
+                    --no-tags \
+                    --ok-label "Apply" \
+                    --cancel-label "Back" \
+                    --default-item "$CURRENT_TOON" \
+                    --menu "\nQuantization bands (skips 2D HUD / Thai text):" \
+                    18 58 10 \
+                    "0"  "Off (Normal shading)" \
+                    "2"  "2 Bands (High contrast)" \
+                    "3"  "3 Bands (Comic)" \
+                    "4"  "4 Bands (Recommended)" \
+                    "5"  "5 Bands" \
+                    "6"  "6 Bands (Soft)" \
+                    "7"  "7 Bands" \
+                    "8"  "8 Bands" \
+                    "9"  "9 Bands" \
+                    "10" "10 Bands" \
+                    "11" "11 Bands" \
+                    "12" "12 Bands" \
+                    "13" "13 Bands" \
+                    "14" "14 Bands" \
+                    "15" "15 Bands" \
+                    "16" "16 Bands (Subtle)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                local brc=$?
+                local bval
+                bval=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
+                rm -f "$CHOICE_TMP"
+                if [ $brc -eq 0 ] && [ -n "$bval" ]; then
+                    if [ "$bval" = "0" ]; then
+                        del_cfg_key "NFSU2_TOON"
+                    else
+                        set_cfg_key "NFSU2_TOON" "$bval"
+                    fi
+                    local blbl="Off"
+                    [ "$bval" != "0" ] && blbl="${bval} bands"
+                    dialog --backtitle "NFSU2 Settings" --title "Toon Bands Updated" \
+                        --msgbox "\n  [OK] Toon Bands set to: $blbl\n\n  Press A or Enter to continue." \
+                        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
+                fi
+                ;;
+            "Toon Style")
+                dialog \
+                    --backtitle "NFSU2 Settings | Toon Style: $TOON_STYLE_LABEL" \
+                    --title "Toon Style" \
+                    --no-tags \
+                    --ok-label "Apply" \
+                    --cancel-label "Back" \
+                    --default-item "$CURRENT_TOON_STYLE" \
+                    --menu "\nSelect cartoon shader style:" \
+                    13 58 3 \
+                    "lum"       "Lum (Luminance bands, keep hues)" \
+                    "posterize" "Posterize (Comic RGB color blocks)" \
+                    "anime"     "Anime (Smooth cel + 1.4x saturation)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                local src=$?
+                local sval
+                sval=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
+                rm -f "$CHOICE_TMP"
+                if [ $src -eq 0 ] && [ -n "$sval" ]; then
+                    set_cfg_key "NFSU2_TOON_STYLE" "$sval"
+                    local slbl="Lum"
+                    case "$sval" in
+                        posterize) slbl="Posterize" ;;
+                        anime)     slbl="Anime" ;;
+                    esac
+                    dialog --backtitle "NFSU2 Settings" --title "Toon Style Updated" \
+                        --msgbox "\n  [OK] Toon Style set to: $slbl\n\n  Press A or Enter to continue." \
+                        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
+                fi
+                ;;
+        esac
+    done
+}
+
 do_select_car_detail() {
     local target="$1"
     local title key_m key_d cur lbl_cur
@@ -1078,7 +1261,8 @@ menu_ai_detail() {
             --title "AI Racer Detail (Front-Priority)" \
             --default-item "$LAST" \
             --ok-label "Select" \
-            --cancel-label "Back" \
+            --extra-button --extra-label "Back" \
+            --cancel-label "Exit" \
             --menu "\nNearest front AI cars use Near LOD; others/behind use Far LOD:" \
             16 64 6 \
             "Near LOD"        "$a_near" \
@@ -1093,6 +1277,7 @@ menu_ai_detail() {
         local ch
         ch=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
         rm -f "$CHOICE_TMP"
+        [ $rc -eq 1 ] && exit 0
         [ $rc -ne 0 ] || [ -z "$ch" ] && break
         LAST="$ch"
 
@@ -1236,7 +1421,8 @@ menu_particles() {
             --title "Particle System Settings" \
             --default-item "$LAST" \
             --ok-label "Select" \
-            --cancel-label "Back" \
+            --extra-button --extra-label "Back" \
+            --cancel-label "Exit" \
             --menu "\nTune particle density, cap, rain & GLES VBO streaming:" \
             22 64 15 \
             "Preset"           "${PART_LABEL}" \
@@ -1261,6 +1447,7 @@ menu_particles() {
             "Reset Defaults"   "Clear overrides" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
         local RET=$?
+        [ $RET -eq 1 ] && exit 0
         local CH
         CH=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
         rm -f "$CHOICE_TMP"
@@ -1614,14 +1801,17 @@ menu_graphic() {
             --title "Graphic Settings" \
             --default-item "$LAST_CHOICE" \
             --ok-label "Select" \
-            --cancel-label "Back" \
+            --extra-button --extra-label "Back" \
+            --cancel-label "Exit" \
             --menu "\nRuntime-only settings (in-game Display options save automatically):" \
-            20 62 10 \
+            22 62 12 \
             "Graphics Profile"   "${GFX_LABEL}" \
             "Resolution"         "${SCALE_LABEL}" \
             "FPS Limit"          "${CURRENT_FPS} FPS" \
             "Draw Distance"      "${VIS_LABEL}" \
+            "Building LOD"       "${BLDG_LOD_LABEL}" \
             "Texture Size"       "${TEX_SIZE_LABEL}" \
+            "Cartoon Style"      "${TOON_LABEL}" \
             "Car Reflect Rate"   "${REFL_LABEL}" \
             "Player Car Detail"  "${PLR_DETAIL_LABEL}" \
             "AI Racer Detail"    "${AI_DETAIL_LABEL}" \
@@ -1634,6 +1824,7 @@ menu_graphic() {
         CHOICE=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
         rm -f "$CHOICE_TMP"
 
+        [ $RET -eq 1 ] && exit 0
         if [ $RET -ne 0 ] || [ -z "$CHOICE" ]; then
             break
         fi
@@ -1645,7 +1836,9 @@ menu_graphic() {
             "Resolution")         do_select_resolution ;;
             "FPS Limit")          do_select_fps ;;
             "Draw Distance")      do_select_draw_distance ;;
+            "Building LOD")       do_select_building_lod ;;
             "Texture Size")       do_select_texture_size ;;
+            "Cartoon Style")      menu_cartoon_style ;;
             "Car Reflect Rate")   do_select_half_reflect ;;
             "Player Car Detail")  do_select_car_detail "player" ;;
             "AI Racer Detail")    menu_ai_detail ;;
@@ -1882,7 +2075,8 @@ menu_customize_driving() {
             --backtitle "NFSU2 Settings | Controls | Custom" \
             --title "Customize Controls" \
             --ok-label "Edit" \
-            --cancel-label "Back" \
+            --extra-button --extra-label "Back" \
+            --cancel-label "Exit" \
             --menu "\nSelect a driving function to reassign:\n" \
             18 64 9 \
             "1" "Throttle / Accelerate     [$CFG_THROTTLE]" \
@@ -1900,6 +2094,7 @@ menu_customize_driving() {
         local sel=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
         rm -f "$CHOICE_TMP"
 
+        [ $ret -eq 1 ] && exit 0
         if [ $ret -ne 0 ] || [ -z "$sel" ]; then
             break
         fi
@@ -2111,7 +2306,8 @@ menu_reset() {
             --backtitle "NFSU2 Settings | Controls | Reset" \
             --title "Reset Controls" \
             --ok-label "Select" \
-            --cancel-label "Back" \
+            --extra-button --extra-label "Back" \
+            --cancel-label "Exit" \
             --menu "\nSelect what you want to reset to default:\n" \
             12 58 2 \
             "1" "Config  (controls.cfg & nfsu2.cfg)" \
@@ -2122,6 +2318,7 @@ menu_reset() {
         local sel=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
         rm -f "$CHOICE_TMP"
 
+        [ $ret -eq 1 ] && exit 0
         if [ $ret -ne 0 ] || [ -z "$sel" ]; then
             break
         fi
@@ -2144,7 +2341,8 @@ menu_controls() {
             --title "Controls" \
             --default-item "$LAST_CHOICE" \
             --ok-label "Select" \
-            --cancel-label "Back" \
+            --extra-button --extra-label "Back" \
+            --cancel-label "Exit" \
             --menu "\nActive Preset: $CFG_PRESET" \
             12 54 4 \
             "1" "PS2 Classic" \
@@ -2158,6 +2356,7 @@ menu_controls() {
         CHOICE=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
         rm -f "$CHOICE_TMP"
 
+        [ $RET -eq 1 ] && exit 0
         if [ $RET -ne 0 ] || [ -z "$CHOICE" ]; then
             break
         fi
@@ -3040,7 +3239,8 @@ menu_language() {
             --title "Language" \
             --default-item "$LAST_CHOICE" \
             --ok-label "Select" \
-            --cancel-label "Back" \
+            --extra-button --extra-label "Back" \
+            --cancel-label "Exit" \
             --menu "\nChoose language option:" \
             $((count + 9)) 58 "$count" \
             "${display[@]}" \
@@ -3051,6 +3251,7 @@ menu_language() {
         CHOICE=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
         rm -f "$CHOICE_TMP"
 
+        [ $RET -eq 1 ] && exit 0
         if [ $RET -ne 0 ] || [ -z "$CHOICE" ]; then
             break
         fi
@@ -3105,7 +3306,8 @@ menu_other() {
             --title "Other Settings" \
             --default-item "$LAST_CHOICE" \
             --ok-label "Select" \
-            --cancel-label "Back" \
+            --extra-button --extra-label "Back" \
+            --cancel-label "Exit" \
             --menu "\nChoose an option:" \
             12 58 2 \
             "Intro Movies"       "$INTRO_STATUS" \
@@ -3117,6 +3319,7 @@ menu_other() {
         CHOICE=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
         rm -f "$CHOICE_TMP"
 
+        [ $RET -eq 1 ] && exit 0
         if [ $RET -ne 0 ] || [ -z "$CHOICE" ]; then
             break
         fi
