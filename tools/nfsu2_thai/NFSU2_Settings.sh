@@ -328,9 +328,12 @@ gfx_scan_status() {
     CURRENT_SCALE=""
     CURRENT_REFL="0"
     CURRENT_POTATO="default"
-    CURRENT_BLDG_LOD="auto"
-    CURRENT_TOON="0"
-    CURRENT_TOON_STYLE="lum"
+    CURRENT_BLDG_LOD=""
+    CURRENT_TOON=""
+    CURRENT_TOON_STYLE=""
+    CURRENT_TOON_WORLD="soft"
+    CURRENT_OUTLINE=""
+    CURRENT_OUTLINE_WIDTH=""
     CURRENT_AI_DETAIL="0"
     CURRENT_TRAF_DETAIL="0"
     CURRENT_AI_MODELS="0"
@@ -355,6 +358,9 @@ gfx_scan_status() {
         v="$(read_cfg_key NFSU2_POTATO_NEAR_DIST)";   [ -n "$v" ] && CURRENT_BLDG_LOD="$v"
         v="$(read_cfg_key NFSU2_TOON)";               [ -n "$v" ] && CURRENT_TOON="$v"
         v="$(read_cfg_key NFSU2_TOON_STYLE)";         [ -n "$v" ] && CURRENT_TOON_STYLE="$v"
+        v="$(read_cfg_key NFSU2_TOON_WORLD)";         [ -n "$v" ] && CURRENT_TOON_WORLD="$v"
+        v="$(read_cfg_key NFSU2_OUTLINE)";            [ -n "$v" ] && CURRENT_OUTLINE="$v"
+        v="$(read_cfg_key NFSU2_OUTLINE_WIDTH)";      [ -n "$v" ] && CURRENT_OUTLINE_WIDTH="$v"
         v="$(read_cfg_key NFSU2_AI_CAR_DETAIL)";      [ -n "$v" ] && CURRENT_AI_DETAIL="$v"
         v="$(read_cfg_key NFSU2_TRAFFIC_DETAIL)";     [ -n "$v" ] && CURRENT_TRAF_DETAIL="$v"
         v="$(read_cfg_key NFSU2_AI_MAX_MODELS)";      [ -n "$v" ] && CURRENT_AI_MODELS="$v"
@@ -413,8 +419,22 @@ gfx_scan_status() {
         potato_1) def_dist="200"; def_budget="500"; def_scale="1.0" ;;
         potato_2) def_dist="200"; def_budget="450"; def_scale="1.0" ;;
         potato_3) def_dist="200"; def_budget="400"; def_scale="1.0" ;;
-        anime)    def_dist="200"; def_budget="400"; def_scale="1.0" ;;
+        anime)    def_dist="120"; def_budget="0";   def_scale="1.0" ;;
     esac
+
+    if [ "$CURRENT_GFX" = "anime" ]; then
+        [ -z "$CURRENT_BLDG_LOD" ]      && CURRENT_BLDG_LOD="0"
+        [ -z "$CURRENT_TOON" ]          && CURRENT_TOON="3"
+        [ -z "$CURRENT_TOON_STYLE" ]    && CURRENT_TOON_STYLE="modellista"
+        [ -z "$CURRENT_OUTLINE" ]       && CURRENT_OUTLINE="2"
+        [ -z "$CURRENT_OUTLINE_WIDTH" ] && CURRENT_OUTLINE_WIDTH="3"
+    else
+        [ -z "$CURRENT_BLDG_LOD" ]      && CURRENT_BLDG_LOD="auto"
+        [ -z "$CURRENT_TOON" ]          && CURRENT_TOON="0"
+        [ -z "$CURRENT_TOON_STYLE" ]    && CURRENT_TOON_STYLE="lum"
+        [ -z "$CURRENT_OUTLINE" ]       && CURRENT_OUTLINE="0"
+        [ -z "$CURRENT_OUTLINE_WIDTH" ] && CURRENT_OUTLINE_WIDTH="3"
+    fi
 
     local eff_dist="$CURRENT_DIST" eff_budget="$CURRENT_BUDGET"
     [ -z "$eff_dist" ] && eff_dist="$def_dist"
@@ -505,7 +525,26 @@ gfx_scan_status() {
     case "$CURRENT_TOON_STYLE" in
         "posterize"|"comic") CURRENT_TOON_STYLE="posterize"; TOON_STYLE_LABEL="Posterize" ;;
         "anime")             TOON_STYLE_LABEL="Anime" ;;
+        "modellista"|"auto") CURRENT_TOON_STYLE="modellista"; TOON_STYLE_LABEL="Modellista" ;;
         *)                   CURRENT_TOON_STYLE="lum"; TOON_STYLE_LABEL="Lum" ;;
+    esac
+    case "$CURRENT_TOON_WORLD" in
+        "off"|"0")  CURRENT_TOON_WORLD="off";  TOON_WORLD_LABEL="Off (Cars only)" ;;
+        "full"|"2") CURRENT_TOON_WORLD="full"; TOON_WORLD_LABEL="Full (Hard bands)" ;;
+        *)          CURRENT_TOON_WORLD="soft"; TOON_WORLD_LABEL="Soft (Default)" ;;
+    esac
+    case "$CURRENT_OUTLINE" in
+        "1") OUTLINE_LABEL="Soft" ;;
+        "2") OUTLINE_LABEL="Car Hull" ;;
+        "3") OUTLINE_LABEL="Car Stencil" ;;
+        *)   CURRENT_OUTLINE="0"; OUTLINE_LABEL="Off" ;;
+    esac
+    case "$CURRENT_OUTLINE_WIDTH" in
+        "1") OUTLINE_WIDTH_LABEL="1 - Thin" ;;
+        "2") OUTLINE_WIDTH_LABEL="2 - Fine" ;;
+        "4") OUTLINE_WIDTH_LABEL="4 - Thick" ;;
+        "5") OUTLINE_WIDTH_LABEL="5 - Bold" ;;
+        *)   CURRENT_OUTLINE_WIDTH="3"; OUTLINE_WIDTH_LABEL="3 - Normal" ;;
     esac
     if [ "$CURRENT_TOON" = "0" ] || [ -z "$CURRENT_TOON" ]; then
         CURRENT_TOON="0"
@@ -598,8 +637,8 @@ get_preset_preview() {
             ;;
         anime)
             p_title="Anime"
-            p_dist="Auto-Scale 400 + 0m bldg"
-            p_tex="8px Clay + Anime 2b"
+            p_dist="Fixed 120m + 0m bldg"
+            p_tex="8px + Modellista 3b + Hull"
             p_refl="OFF"
             p_ai="Front-2 Hi / Far 15px"
             p_traf="Optimized"
@@ -667,6 +706,9 @@ clear_graphic_overrides() {
     del_cfg_key "NFSU2_POTATO_NEAR_DIST"
     del_cfg_key "NFSU2_TOON"
     del_cfg_key "NFSU2_TOON_STYLE"
+    del_cfg_key "NFSU2_TOON_WORLD"
+    del_cfg_key "NFSU2_OUTLINE"
+    del_cfg_key "NFSU2_OUTLINE_WIDTH"
     del_cfg_key "NFSU2_DRAW_DIST"
     del_cfg_key "NFSU2_DRAW_BUDGET"
     del_cfg_key "NFSU2_RENDER_SCALE"
@@ -1052,9 +1094,12 @@ menu_cartoon_style() {
             --extra-button --extra-label "Back" \
             --cancel-label "Exit" \
             --menu "\nConfigure cel-shaded / toon rendering (3D scene only):" \
-            13 58 2 \
-            "Toon Bands" "$bands_lbl" \
-            "Toon Style" "$TOON_STYLE_LABEL" \
+            16 58 5 \
+            "Toon Bands"    "$bands_lbl" \
+            "Toon Style"    "$TOON_STYLE_LABEL" \
+            "World Toon"    "$TOON_WORLD_LABEL" \
+            "Ink Outline"   "$OUTLINE_LABEL" \
+            "Outline Width" "$OUTLINE_WIDTH_LABEL" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local rc=$?
@@ -1098,7 +1143,7 @@ menu_cartoon_style() {
                 bval=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
                 rm -f "$CHOICE_TMP"
                 if [ $brc -eq 0 ] && [ -n "$bval" ]; then
-                    if [ "$bval" = "0" ]; then
+                    if [ "$bval" = "0" ] && [ "$CURRENT_GFX" != "anime" ]; then
                         del_cfg_key "NFSU2_TOON"
                     else
                         set_cfg_key "NFSU2_TOON" "$bval"
@@ -1119,10 +1164,11 @@ menu_cartoon_style() {
                     --cancel-label "Back" \
                     --default-item "$CURRENT_TOON_STYLE" \
                     --menu "\nSelect cartoon shader style:" \
-                    13 58 3 \
-                    "lum"       "Lum (Luminance bands, keep hues)" \
-                    "posterize" "Posterize (Comic RGB color blocks)" \
-                    "anime"     "Anime (Smooth cel + 1.4x saturation)" \
+                    14 60 4 \
+                    "lum"        "Lum (Luminance bands, keep hues)" \
+                    "posterize"  "Posterize (Comic RGB color blocks)" \
+                    "anime"      "Anime (Smooth cel + 1.4x saturation)" \
+                    "modellista" "Modellista (Warm/cool + spec + 1.55x)" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
                 local src=$?
                 local sval
@@ -1132,11 +1178,120 @@ menu_cartoon_style() {
                     set_cfg_key "NFSU2_TOON_STYLE" "$sval"
                     local slbl="Lum"
                     case "$sval" in
-                        posterize) slbl="Posterize" ;;
-                        anime)     slbl="Anime" ;;
+                        posterize)  slbl="Posterize" ;;
+                        anime)      slbl="Anime" ;;
+                        modellista) slbl="Modellista" ;;
                     esac
                     dialog --backtitle "NFSU2 Settings" --title "Toon Style Updated" \
                         --msgbox "\n  [OK] Toon Style set to: $slbl\n\n  Press A or Enter to continue." \
+                        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
+                fi
+                ;;
+            "World Toon")
+                dialog \
+                    --backtitle "NFSU2 Settings | World Toon: $TOON_WORLD_LABEL" \
+                    --title "World Toon (Road & Buildings)" \
+                    --no-tags \
+                    --ok-label "Apply" \
+                    --cancel-label "Back" \
+                    --default-item "$CURRENT_TOON_WORLD" \
+                    --menu "\nToon strength on roads/buildings (R2+Y in-game):" \
+                    13 60 3 \
+                    "soft" "Soft (Smooth road lights, Default)" \
+                    "full" "Full (Hard cel bands on roads/buildings)" \
+                    "off"  "Off  (Cars only, normal world)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                local twrc=$?
+                local twval
+                twval=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
+                rm -f "$CHOICE_TMP"
+                if [ $twrc -eq 0 ] && [ -n "$twval" ]; then
+                    if [ "$twval" = "soft" ]; then
+                        del_cfg_key "NFSU2_TOON_WORLD"
+                    else
+                        set_cfg_key "NFSU2_TOON_WORLD" "$twval"
+                    fi
+                    local twlbl="Soft (Default)"
+                    case "$twval" in
+                        full) twlbl="Full (Hard bands)" ;;
+                        off)  twlbl="Off (Cars only)" ;;
+                    esac
+                    dialog --backtitle "NFSU2 Settings" --title "World Toon Updated" \
+                        --msgbox "\n  [OK] World Toon set to: $twlbl\n\n  Press A or Enter to continue." \
+                        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
+                fi
+                ;;
+            "Ink Outline")
+                dialog \
+                    --backtitle "NFSU2 Settings | Ink Outline: $OUTLINE_LABEL" \
+                    --title "Ink Outline (Screen-Space)" \
+                    --no-tags \
+                    --ok-label "Apply" \
+                    --cancel-label "Back" \
+                    --default-item "$CURRENT_OUTLINE" \
+                    --menu "\nAuto Modellista edge ink (R2+X in-game, skips 2D HUD):" \
+                    14 60 4 \
+                    "0" "Off (Best FPS)" \
+                    "1" "Soft (Full-scene half-res)" \
+                    "2" "Car Hull (Cars only, 2-pass)" \
+                    "3" "Car Stencil (Cars only, mask)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                local orc=$?
+                local oval
+                oval=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
+                rm -f "$CHOICE_TMP"
+                if [ $orc -eq 0 ] && [ -n "$oval" ]; then
+                    if [ "$oval" = "0" ] && [ "$CURRENT_GFX" != "anime" ]; then
+                        del_cfg_key "NFSU2_OUTLINE"
+                    else
+                        set_cfg_key "NFSU2_OUTLINE" "$oval"
+                    fi
+                    local olbl="Off"
+                    case "$oval" in
+                        1) olbl="Soft" ;;
+                        2) olbl="Car Hull" ;;
+                        3) olbl="Car Stencil" ;;
+                    esac
+                    dialog --backtitle "NFSU2 Settings" --title "Ink Outline Updated" \
+                        --msgbox "\n  [OK] Ink Outline set to: $olbl\n\n  Press A or Enter to continue." \
+                        9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
+                fi
+                ;;
+            "Outline Width")
+                dialog \
+                    --backtitle "NFSU2 Settings | Outline Width: $OUTLINE_WIDTH_LABEL" \
+                    --title "Outline Width" \
+                    --no-tags \
+                    --ok-label "Apply" \
+                    --cancel-label "Back" \
+                    --default-item "$CURRENT_OUTLINE_WIDTH" \
+                    --menu "\nLine thickness for Car Hull & Car Stencil (R2+A in-game):" \
+                    15 62 5 \
+                    "1" "1 - Thin   (Hull 0.024 / Stencil 0.75px)" \
+                    "2" "2 - Fine   (Hull 0.036 / Stencil 1.00px)" \
+                    "3" "3 - Normal (Hull 0.052 / Stencil 1.25px, Default)" \
+                    "4" "4 - Thick  (Hull 0.070 / Stencil 1.65px)" \
+                    "5" "5 - Bold   (Hull 0.090 / Stencil 2.10px)" \
+                    2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+                local wrc=$?
+                local wval
+                wval=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
+                rm -f "$CHOICE_TMP"
+                if [ $wrc -eq 0 ] && [ -n "$wval" ]; then
+                    if [ "$wval" = "3" ]; then
+                        del_cfg_key "NFSU2_OUTLINE_WIDTH"
+                    else
+                        set_cfg_key "NFSU2_OUTLINE_WIDTH" "$wval"
+                    fi
+                    local wlbl="3 - Normal"
+                    case "$wval" in
+                        1) wlbl="1 - Thin" ;;
+                        2) wlbl="2 - Fine" ;;
+                        4) wlbl="4 - Thick" ;;
+                        5) wlbl="5 - Bold" ;;
+                    esac
+                    dialog --backtitle "NFSU2 Settings" --title "Outline Width Updated" \
+                        --msgbox "\n  [OK] Outline Width set to: $wlbl\n\n  Press A or Enter to continue." \
                         9 54 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
                 fi
                 ;;
