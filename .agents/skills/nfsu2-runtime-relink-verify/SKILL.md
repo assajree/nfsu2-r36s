@@ -84,6 +84,11 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
 * **Start Grid Benchmark (`potato_1`, `NFSU2_FPS=60`):**
   * `AI_LOD_PX=30` + `STYLE=soft` = `19.4–21.7 FPS` (`767–800 draws/f`, `models=10,051`).
   * `AI_LOD_PX=15` + `STYLE=opaque_ps1` = **`27.2–27.8 FPS`** (`627–665 draws/f`, `models=488–1,292`).
+* **Car LOD Tiers & Front-Priority Nearest-N AI LOD (`hud_half.c` / `sub_0048AC80`):**
+  * NFSU2 cars have 4 mesh tiers (`LOD A..D`), selected by comparing `sub_0048AC80(pos, 3.0f)` pixel size against float thresholds (`0x7A66FC`, `0x7A6700`, culled below `4 px`). There is no discrete `"30 px"` mesh; `30 px` keeps higher/mid tiers while `15 px` forces the low-poly tier.
+  * **Avoid draw-call hysteresis auto-LOD:** Toggling all AI cars via `frameDraws` (`580/480`) failed on R36H because normal racing sits at `513–601 draws/f`, leaving bots stuck at `15 px`.
+  * Use **Front-Priority Nearest-N** instead: `NFSU2_AI_HI_LOD_COUNT` (e.g. `2`), `NFSU2_AI_HI_LOD_DIST` (`10 m`), and `NFSU2_AI_FAR_LOD_PX` (`15`). Read AI world pos from `[esp + 4]` of `sub_0048AC80` and project `(car - player)` onto camera forward `[g_ecx + 0x40] + 0x50..0x58`. Cars behind the player (`fwdDot <= 0`) get sentinel `1e30f` so they always use `farPx` and never consume top-N slots.
+  * Verified on R36H (`plr=30, near=30, hiCnt=2, hiDist=10m, far=15`): Free Roam **`27.2–28.9 FPS`** (`474–574 draws/f`), Launch **`22.2–28.0 FPS`** (`581–656 draws/f`, `models=3,519 / 1,500 AI cars ≈ 2.35/car`). Synced in `ports/NFSU2.sh`, `package/NFSU2.sh`, and `tools/nfsu2_thai/NFSU2_Settings.sh` (`AI Racer Detail` submenu).
 
 ## 2f. Dynamic VBO Ring Buffer & Particle Quad Batcher Invariants (`d3d9_gles` / `hud_half.c`)
 
@@ -97,6 +102,7 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
   * `sub_005C0AE0` (`recomp_0029.c`, `cdecl`, 21+ inlined callers at `0x0048C620`, struct `0x58` bytes: `tex=[q+0]`, `fx=[q+4]`) + `sub_005CDE20` (`recomp_0029.c`, flush): billboard/particle quad batcher (`0x0086B7A4`, `maxQuads=1000`, stride `0x18`).
   * Even when `uniq_texfx` is only `0.9–2.8`, the engine flushes `23–29/f`. Use `NFSU2_PARTICLES_BATCH=2` (default in `NFSU2.sh` / `package/NFSU2.sh`, `0` in raw `hud_half.c`) for stable `(fx, tex)` sort+merge replay (`flushes 28.7 → 1.0`, `dyn VB 30 → 2`, **+13 FPS** on `frame=2760` bursts: `16.7 → 29.9 FPS`).
   * Per-profile defaults in `NFSU2.sh` when `NFSU2_PARTICLES_PRESET` is unset: `potato_3=off`, `potato_2=low`, `potato_1=medium`, `performance=medium`, `balanced=high`, `quality=full`.
+* **In-Game Toggle Boundary (`hud_half.c`):** Do not write `0x00870CEC` (`g_ParticleSystemEnable`) or `0x00870CD0` (`g_CrowdEnable`) per frame in `nfs_reflect_on_present()` / `nfs_particles_on_present()`, and do not let `partApplyPreset()` force-enable/disable `g_ParticleSystemEnable`, `g_partRain`, or `g_partDensity=0` (`off`). Keep boot defaults in `NFSU2_REGISTRY` and let in-game Display menu toggles persist across Free Roam ↔ Race transitions.
 * **Diagnostic Flag:** `NFSU2_PARTICLES_LOG=1` prints `calls/kept/skip_dens/skip_cap/skip_prio/rain_skip | quads: calls/kept/skip/flushes/adj_same/uniq_texfx` every 120 frames. Remove from `nfsu2.cfg` after testing.
 * **`ParticleQuad` Struct Layout & Shared Race Icons (`hud_half.c`, `sub_005C0AE0`):**
   * `[q+0x20..0x2C]` (`R, G, B, A`) are floats in **`0.0..255.0`** (converted via `ftol` `sub_0075BC00` to `uint8`), **not** `0.0..1.0`. Always clamp boosted alpha (`NFSU2_PARTICLES_ALPHA`) to **`255.0f`** (clamping to `1.0f` renders all particles and floating race icons invisible at `1/255`).
@@ -118,6 +124,23 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
   * `[NFSU2 PARTICLE TEX]` on R36H proved that **tire/launch smoke** accounts for `~92.7%` of quads (`cnt=51,950`), is **1:1 square** (`avgSz=(sx, sx)`), and bursts up to `178 quads/f`, whereas **floating street race event icons** are **2:1 non-square** (`avgSz=(2.86, 1.43)` / `(3.01, 1.51)`, low volume).
   * `M32(tex + 4)` is always `1` and `fx` is a dynamic guest heap pointer — **never hardcode `fx` addresses**.
   * `NFSU2_PARTICLES_MAX_QUADS` tracks counts **per-`(tex, fx)` per frame** (`NFSU2_QCAP_SLOTS=32`) and exempts non-square billboards (`|sx - sy| > 0.05 * max(sx, sy)`). Verified on R36H with `MAX_QUADS=32` (`44%` of launch smoke bursts skipped, `flushes=0.7`, race icons and ground rings 100% intact).
+* **Rain Render Gate (`ports/NFSU2.sh` / `sub_0061EEA0`):**
+  * `ports/NFSU2.sh` hardcodes `g_RainEnable=0` in `COMMON=` for every preset (override via `NFSU2_REGISTRY_EXTRA="...;g_RainEnable=1"`). Inside `sub_0061EEA0`, the engine checks `GameFlowState == 6` (`0x8654A4`) and calls `sub_00570ED0(MEM32(0x865154))` to decide whether weather emits rain.
+
+## 2g. Rain System, `StretchRect` & Lens Drop Invariants (`hud_half.c` / `d3d9_gles` / `d3d9_render_thread.inc`)
+
+* **Rain Entry Gate (`sub_005CB13B` -> `sub_0061EEA0`, `v10`):**
+  * `sub_005CB13B` calls `sub_0061EEA0(view->mRain)` only when `GameFlowState` (`0x008654A4`) is `6` **and** `g_ParticleSystemEnable` (`0x00870CEC`) is non-zero. Enabling `g_RainEnable=1` alone on `potato_1` leaves rain inactive unless `NFSU2_PARTICLES=1` is also set.
+  * Inside `sub_0061EEA0` / `sub_00613730`: `0x007FAA50` is `Rain::Enabled` (defaults to `1`); when `0x008A1D38` is non-zero, `sub_00613730` loads `*(float*)0x00803968` into `[rain + 0x1F0]` and computes `activeDrops = 400 - (1.0 - intensity) * 400` in `[rain + 0x1F4]`.
+  * `NFSU2_FORCE_RAIN=0|1` forces rain on for testing; `NFSU2_RAIN_DENSITY=0..100` scales `0x00803968` and clamps natural rain intensity/drop count. Diagnostic `[NFSU2 RAIN]` prints with `NFSU2_PARTICLES_LOG=1`.
+* **Black Lens Raindrops & `sync=1.0` Stall (`StretchRect`, `kind2/m34`):**
+  * While raining, NFSU2 calls `IDirect3DDevice9::StretchRect` (`BB 640x480 -> dst tex 640x480`) every frame for camera-lens raindrop refraction. Leaving `StretchRect` as a no-op stub renders solid black raindrops on glass and causes a `sync=1.0` stall (`bridge ~1.1–10.1 ms/f`).
+  * Keep the real `glCopyTexSubImage2D` implementation in `ports/r36s/d3d9_gles/d3d9_gles.cpp` (toggle: `NFSU2_STRETCH_RECT=0|1`) and async `case 34` deferral in `android/app/src/main/cpp/d3d9_render_thread.inc` (toggle: `NFSU2_ASYNC_STRETCH=0|1`, drops `sync` to `0.0`).
+  * Use `NFSU2_STRETCH_RATE=4` (1/4 frame divider, keeps the previous copy valid so drops never turn black) to cut Mali-G31 tile-flush cost (`bridge present` `2.4–8.4 ms` → `0.42–0.78 ms`).
+* **`NFSU2.sh` Per-Preset Export Order & R36H Baseline (`feat/rain-opt`):**
+  * `NFSU2.sh` runs `for v in ... export $v` **before** `COMMON=`/`PROFILE=`. Any per-preset default assigned later (such as `NFSU2_RAIN_DENSITY` / `NFSU2_STRETCH_RATE`) must be explicitly re-exported after the `case "$NFSU2_GRAPHICS"` block.
+  * `g_RoadReflectionEnable=1` adds only `~1.5 FPS` on Mali-G31. Verified on R36H (`potato_1`, `NFSU2_FPS=60`): `NFSU2_RAIN_DENSITY=30` (`121` drops) + `NFSU2_STRETCH_RATE=4` + `g_RoadReflectionEnable=1` = **`27.3–33.5 FPS` (~30.8 FPS avg)**, `sync=0.0`, transparent refractive drops.
+  * Preset defaults in `NFSU2.sh`: `potato_1` (`Rain=1, RoadRefl=1, DENS=30, RATE=4`), `potato_2|3` (`Rain=0, RoadRefl=0, DENS=0`), `performance` (`Rain=1, RoadRefl=0, DENS=30, RATE=4`), `balanced` (`Rain=1, RoadRefl=0, DENS=50, RATE=4`), `quality` (`Rain=1, RoadRefl=1, DENS=100, RATE=4`).
 
 ## 2. Bit-Exact Native C Porting from Lifted Code (`native_scene.c` / `native_math.c` / `world_cull.c` / `fx_cache.c`)
 
