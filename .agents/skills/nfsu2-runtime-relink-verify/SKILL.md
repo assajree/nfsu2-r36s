@@ -188,6 +188,8 @@ docker run --rm -v nfsu2-r36s-work:/work -v /mnt/d/r36h/nfsu2/source/nfsu2-recom
    - For car cubemap throttling (`NFSU2_HALF_REFLECT`), only gate cubemap schedule table `0x7FEEA0`; never skip `view4 + 8` (`L_005CA805`), which jumps to `L_005CB7BB` and skips the entire main world view.
    - In `d3d9_gles.cpp` (`prepareDraw`), classify 2D/UI draws as `is2DUI = hasPositionT || (upData != nullptr) || !m_rs[D3DRS_ZENABLE]` before clamping `GL_TEXTURE_BASE_LEVEL` (`NFSU2_POTATO >= 2`); checking `hasPositionT` alone breaks the rotating minimap, World Map roads, and loading backgrounds.
    - In `native_scene.c`, gate the `potato_3` `vflags & 0x1800u` skip on `M32(0x00870CB8u) == 0u` so `Car Reflection` (`NFSU2_CAR_REFLECT=1`) can still render cubemaps when enabled.
+   - **Potato Mode LOD0 Fallback (`native_scene.c`):** In `sceneObject()` under `potato > 0`, always fall back to `info + 0x30` (LOD0) if both `info + 0x34` (LOD1) and `info + 0x38` (LOD2) are NULL so scenery/road meshes that only ship LOD0 never vanish completely.
+   - **Streaming Reuse & Stale `solidBound()` Cache (`world_cull.c`):** Never key `bounds[BSLOTS]` solely on `(solid, data)`. After ~10–15+ min of Free Roam, NFSU2's streaming allocator reuses freed `(solid, data)` addresses for newly loaded city chunks, causing stale distant bounding spheres (`> NFSU2_DRAW_DIST`) to permanently cull a road chunk even at 0 m (collision + skid marks remain intact; Outline/Toon toggles have no effect). Always validate `(solid, data, size, n, v0, v1, v2)` (buffer size, vertex count, and first-vertex XYZ fingerprint) so reused buffers invalidate immediately.
 
 ## 3. R36H Deployment & Benchmark Runbook
 
