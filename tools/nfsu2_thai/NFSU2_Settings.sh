@@ -188,7 +188,7 @@ if [ -z "$NFSU2_DIR" ]; then
         dialog \
             --backtitle "NFSU2 Settings | Folder Not Auto-Detected" \
             --title "Select NFSU2 Game Folder" \
-            --ok-label "Select" \
+            --ok-label "OK" \
             --cancel-label "Exit" \
             --menu "\nCould not auto-detect NFSU2 (gamedata/).\nSelect your NFSU2 port folder below:" \
             16 64 7 \
@@ -215,6 +215,7 @@ if [ -z "$NFSU2_DIR" ]; then
     done
 fi
 
+GAMEDATA="$(resolve_gamedata "$NFSU2_DIR")"
 CFG_FILE="$NFSU2_DIR/nfsu2.cfg"
 
 
@@ -598,14 +599,15 @@ do_select_fps() {
         --backtitle "NFSU2 Settings | Current: ${CURRENT_FPS} FPS" \
         --title "Select Frame Rate Limit" \
         --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --default-item "$CURRENT_FPS" \
         --menu "\nCurrent: ${CURRENT_FPS} FPS" \
-        13 58 3 \
+        14 58 4 \
         "60" "60 FPS" \
         "30" "30 FPS (Recommended)" \
         "20" "20 FPS" \
+        "__BACK__" "Back" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local rc=$?
@@ -613,7 +615,8 @@ do_select_fps() {
     new_fps=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
 
-    if [ $rc -ne 0 ] || [ -z "$new_fps" ]; then
+    [ $rc -eq 1 ] && exit 0
+    if [ -z "$new_fps" ] || [ "$new_fps" = "__BACK__" ] || [ "$new_fps" = "Back" ]; then
         return
     fi
 
@@ -739,11 +742,11 @@ do_select_graphics() {
             --backtitle "NFSU2 Settings | Current: $GFX_LABEL" \
             --title "Select Graphics Profile" \
             --no-tags \
-            --ok-label "Preview" \
-            --cancel-label "Back" \
+            --ok-label "OK" \
+            --cancel-label "Exit" \
             --default-item "$CURRENT_GFX" \
             --menu "\nCurrent: $GFX_LABEL" \
-            17 58 7 \
+            18 58 8 \
             "potato_3"    "Potato" \
             "anime"       "Anime" \
             "potato_2"    "PS1" \
@@ -751,6 +754,7 @@ do_select_graphics() {
             "performance" "Fast 30 FPS" \
             "balanced"    "Balanced" \
             "quality"     "High Quality" \
+            "__BACK__" "Back" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local rc=$?
@@ -758,7 +762,8 @@ do_select_graphics() {
         new_gfx=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
         rm -f "$CHOICE_TMP"
 
-        if [ $rc -ne 0 ] || [ -z "$new_gfx" ]; then
+        [ $rc -eq 1 ] && exit 0
+        if [ -z "$new_gfx" ] || [ "$new_gfx" = "__BACK__" ] || [ "$new_gfx" = "Back" ]; then
             return
         fi
 
@@ -767,15 +772,18 @@ do_select_graphics() {
         dialog \
             --backtitle "NFSU2 Settings | Up/Down: Scroll | Left/Right: Button" \
             --title "Confirm Graphics Preset" \
-            --exit-label "Confirm" \
+            --exit-label "OK" \
             --extra-button \
-            --extra-label "Back" \
+            --extra-label "Exit" \
             --textbox "$PREVIEW_TMP" \
             16 60 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
 
         local confirm_rc=$?
         rm -f "$PREVIEW_TMP"
 
+        if [ $confirm_rc -eq 3 ] || [ $confirm_rc -eq 1 ]; then
+            exit 0
+        fi
         if [ $confirm_rc -eq 0 ]; then
             set_cfg_key "NFSU2_GRAPHICS" "$new_gfx"
             clear_graphic_overrides
@@ -794,11 +802,11 @@ do_select_fixed_dist() {
         --backtitle "NFSU2 Settings | Draw Distance: $VIS_LABEL" \
         --title "Fixed Draw Distance" \
         --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --default-item "$EFF_DIST" \
         --menu "\nCurrent: $VIS_LABEL\nHigher distance = more performance drop:" \
-        19 58 8 \
+        20 58 9 \
         "50"  "50m" \
         "60"  "60m" \
         "70"  "70m" \
@@ -810,13 +818,15 @@ do_select_fixed_dist() {
         "200" "200m (Recommended)" \
         "250" "250m" \
         "300" "300m" \
+        "__BACK__" "Back" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local rc=$?
     local val
     val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return 1
+    [ $rc -eq 1 ] && exit 0
+    ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return 1
 
     set_cfg_key "NFSU2_DRAW_DIST" "$val"
     set_cfg_key "NFSU2_DRAW_BUDGET" "0"
@@ -831,11 +841,11 @@ do_select_autoscale() {
         --backtitle "NFSU2 Settings | Draw Distance: $VIS_LABEL" \
         --title "Auto-Scale (Draw Budget)" \
         --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --default-item "$EFF_BUDGET" \
         --menu "\nMax items/frame (cap 200m)\nHigher limit = more performance drop:" \
-        19 58 8 \
+        20 58 9 \
         "200" "200 items" \
         "240" "240 items" \
         "280" "280 items" \
@@ -845,13 +855,15 @@ do_select_autoscale() {
         "450" "450 items" \
         "500" "500 items" \
         "600" "600 items" \
+        "__BACK__" "Back" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local rc=$?
     local val
     val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return 1
+    [ $rc -eq 1 ] && exit 0
+    ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return 1
 
     set_cfg_key "NFSU2_DRAW_DIST" "200"
     set_cfg_key "NFSU2_DRAW_BUDGET" "$val"
@@ -868,22 +880,24 @@ do_select_draw_distance() {
             --backtitle "NFSU2 Settings | Draw Distance: $VIS_LABEL" \
             --title "Draw Distance" \
             --no-tags \
-            --ok-label "Select" \
-            --cancel-label "Back" \
+            --ok-label "OK" \
+            --cancel-label "Exit" \
             --default-item "$VIS_PICK" \
             --menu "\nCurrent: $VIS_LABEL" \
-            13 58 4 \
+            14 58 5 \
             "auto"  "Auto" \
             "fixed" "Fixed Distance" \
             "scale" "Auto-Scale" \
             "off"   "OFF" \
+            "__BACK__" "Back" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local rc=$?
         local val
         val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
         rm -f "$CHOICE_TMP"
-        [ $rc -ne 0 ] || [ -z "$val" ] && return
+        [ $rc -eq 1 ] && exit 0
+        ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return
 
         case "$val" in
             auto)
@@ -917,24 +931,26 @@ do_select_resolution() {
         --backtitle "NFSU2 Settings | Resolution: $SCALE_LABEL" \
         --title "Select Render Resolution" \
         --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --default-item "$SCALE_PICK" \
         --menu "\nCurrent: $SCALE_LABEL" \
-        15 58 6 \
+        16 58 7 \
         "auto" "Auto (Profile)" \
         "1.0"  "640x480 (1.00x)" \
         "0.85" "544x408 (0.85x)" \
         "0.75" "480x360 (0.75x)" \
         "0.65" "416x312 (0.65x)" \
         "0.50" "320x240 (0.50x)" \
+        "__BACK__" "Back" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local rc=$?
     local val
     val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
+    [ $rc -eq 1 ] && exit 0
+    ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return
 
     local lbl="Auto (Profile Default)"
     if [ "$val" = "auto" ]; then
@@ -964,24 +980,26 @@ do_select_half_reflect() {
         --backtitle "NFSU2 Settings | Reflect Rate: $REFL_LABEL" \
         --title "Car Reflect Rate" \
         --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --default-item "$REFL_PICK" \
         --menu "\nCurrent: $REFL_LABEL\n(In-game ON/OFF is controlled in Display menu)" \
-        17 58 6 \
+        18 58 7 \
         "default" "Preset Default" \
         "static"  "Static (No Update)" \
         "2"       "1/2 Rate" \
         "4"       "1/4 Rate" \
         "8"       "1/8 Rate" \
         "16"      "1/16 Rate" \
+        "__BACK__" "Back" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local rc=$?
     local val
     val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
+    [ $rc -eq 1 ] && exit 0
+    ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return
 
     # Never override in-game Car Reflection ON/OFF switch
     del_cfg_key "NFSU2_CAR_REFLECT"
@@ -1011,23 +1029,25 @@ do_select_texture_size() {
         --backtitle "NFSU2 Settings | Texture Size: $TEX_SIZE_LABEL" \
         --title "Texture Size" \
         --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --default-item "$CURRENT_POTATO" \
         --menu "\nCurrent: $TEX_SIZE_LABEL" \
-        14 58 5 \
+        15 58 6 \
         "default" "Preset Default" \
         "0"       "Full / Off" \
         "1"       "Low LOD" \
         "2"       "32px PS1" \
         "3"       "8px Clay" \
+        "__BACK__" "Back" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local rc=$?
     local val
     val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
+    [ $rc -eq 1 ] && exit 0
+    ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return
 
     local lbl="Preset Default"
     case "$val" in
@@ -1048,24 +1068,26 @@ do_select_building_lod() {
         --backtitle "NFSU2 Settings | Building LOD: $BLDG_LOD_LABEL" \
         --title "Building LOD (Potato >= 1)" \
         --no-tags \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --default-item "$CURRENT_BLDG_LOD" \
         --menu "\nDistance where buildings switch from mid to low-poly (0x38):" \
-        16 62 6 \
+        17 62 7 \
         "auto" "Auto (0.6x Draw Dist)" \
         "0"    "0m - Forced Low Poly (Best FPS / Anime)" \
         "30"   "30m - Low Poly close" \
         "55"   "55m - Balanced" \
         "80"   "80m - Medium" \
         "120"  "120m - High" \
+        "__BACK__" "Back" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local rc=$?
     local val
     val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
+    [ $rc -eq 1 ] && exit 0
+    ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return
 
     local lbl="Auto (0.6x)"
     case "$val" in
@@ -1090,16 +1112,16 @@ menu_cartoon_style() {
             --backtitle "NFSU2 Settings | Cartoon Style: $TOON_LABEL" \
             --title "Cartoon Style" \
             --default-item "$SUB_LAST" \
-            --ok-label "Select" \
-            --extra-button --extra-label "Back" \
+            --ok-label "OK" \
             --cancel-label "Exit" \
             --menu "\nConfigure cel-shaded / toon rendering (3D scene only):" \
-            16 58 5 \
+            17 58 6 \
             "Toon Bands"    "$bands_lbl" \
             "Toon Style"    "$TOON_STYLE_LABEL" \
             "World Toon"    "$TOON_WORLD_LABEL" \
             "Ink Outline"   "$OUTLINE_LABEL" \
             "Outline Width" "$OUTLINE_WIDTH_LABEL" \
+            "Back" "" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local rc=$?
@@ -1107,7 +1129,8 @@ menu_cartoon_style() {
         choice=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
         rm -f "$CHOICE_TMP"
         [ $rc -eq 1 ] && exit 0
-        [ $rc -ne 0 ] || [ -z "$choice" ] && return
+        [ $rc -eq 1 ] && exit 0
+        ( [ -z "$choice" ] || [ "$choice" = "__BACK__" ] || [ "$choice" = "Back" ] ) && return
         SUB_LAST="$choice"
 
         case "$choice" in
@@ -1116,11 +1139,11 @@ menu_cartoon_style() {
                     --backtitle "NFSU2 Settings | Toon Bands: $bands_lbl" \
                     --title "Toon Bands" \
                     --no-tags \
-                    --ok-label "Apply" \
-                    --cancel-label "Back" \
+                    --ok-label "OK" \
+                    --cancel-label "Exit" \
                     --default-item "$CURRENT_TOON" \
                     --menu "\nQuantization bands (skips 2D HUD / Thai text):" \
-                    18 58 10 \
+                    19 58 11 \
                     "0"  "Off (Normal shading)" \
                     "2"  "2 Bands (High contrast)" \
                     "3"  "3 Bands (Comic)" \
@@ -1137,12 +1160,14 @@ menu_cartoon_style() {
                     "14" "14 Bands" \
                     "15" "15 Bands" \
                     "16" "16 Bands (Subtle)" \
+                    "__BACK__" "Back" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
                 local brc=$?
                 local bval
                 bval=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
                 rm -f "$CHOICE_TMP"
-                if [ $brc -eq 0 ] && [ -n "$bval" ]; then
+                [ $brc -eq 1 ] && exit 0
+                    if [ -n "$bval" ] && [ "$bval" != "__BACK__" ] && [ "$bval" != "Back" ]; then
                     if [ "$bval" = "0" ] && [ "$CURRENT_GFX" != "anime" ]; then
                         del_cfg_key "NFSU2_TOON"
                     else
@@ -1160,21 +1185,23 @@ menu_cartoon_style() {
                     --backtitle "NFSU2 Settings | Toon Style: $TOON_STYLE_LABEL" \
                     --title "Toon Style" \
                     --no-tags \
-                    --ok-label "Apply" \
-                    --cancel-label "Back" \
+                    --ok-label "OK" \
+                    --cancel-label "Exit" \
                     --default-item "$CURRENT_TOON_STYLE" \
                     --menu "\nSelect cartoon shader style:" \
-                    14 60 4 \
+                    15 60 5 \
                     "lum"        "Lum (Luminance bands, keep hues)" \
                     "posterize"  "Posterize (Comic RGB color blocks)" \
                     "anime"      "Anime (Smooth cel + 1.4x saturation)" \
                     "modellista" "Modellista (Warm/cool + spec + 1.55x)" \
+                    "__BACK__" "Back" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
                 local src=$?
                 local sval
                 sval=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
                 rm -f "$CHOICE_TMP"
-                if [ $src -eq 0 ] && [ -n "$sval" ]; then
+                [ $src -eq 1 ] && exit 0
+                    if [ -n "$sval" ] && [ "$sval" != "__BACK__" ] && [ "$sval" != "Back" ]; then
                     set_cfg_key "NFSU2_TOON_STYLE" "$sval"
                     local slbl="Lum"
                     case "$sval" in
@@ -1192,20 +1219,22 @@ menu_cartoon_style() {
                     --backtitle "NFSU2 Settings | World Toon: $TOON_WORLD_LABEL" \
                     --title "World Toon (Road & Buildings)" \
                     --no-tags \
-                    --ok-label "Apply" \
-                    --cancel-label "Back" \
+                    --ok-label "OK" \
+                    --cancel-label "Exit" \
                     --default-item "$CURRENT_TOON_WORLD" \
                     --menu "\nToon strength on roads/buildings (R2+Y in-game):" \
-                    13 60 3 \
+                    14 60 4 \
                     "soft" "Soft (Smooth road lights, Default)" \
                     "full" "Full (Hard cel bands on roads/buildings)" \
                     "off"  "Off  (Cars only, normal world)" \
+                    "__BACK__" "Back" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
                 local twrc=$?
                 local twval
                 twval=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
                 rm -f "$CHOICE_TMP"
-                if [ $twrc -eq 0 ] && [ -n "$twval" ]; then
+                [ $twrc -eq 1 ] && exit 0
+                    if [ -n "$twval" ] && [ "$twval" != "__BACK__" ] && [ "$twval" != "Back" ]; then
                     if [ "$twval" = "soft" ]; then
                         del_cfg_key "NFSU2_TOON_WORLD"
                     else
@@ -1226,21 +1255,23 @@ menu_cartoon_style() {
                     --backtitle "NFSU2 Settings | Ink Outline: $OUTLINE_LABEL" \
                     --title "Ink Outline (Screen-Space)" \
                     --no-tags \
-                    --ok-label "Apply" \
-                    --cancel-label "Back" \
+                    --ok-label "OK" \
+                    --cancel-label "Exit" \
                     --default-item "$CURRENT_OUTLINE" \
                     --menu "\nAuto Modellista edge ink (R2+X in-game, skips 2D HUD):" \
-                    14 60 4 \
+                    15 60 5 \
                     "0" "Off (Best FPS)" \
                     "1" "Soft (Full-scene half-res)" \
                     "2" "Car Hull (Cars only, 2-pass)" \
                     "3" "Car Stencil (Cars only, mask)" \
+                    "__BACK__" "Back" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
                 local orc=$?
                 local oval
                 oval=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
                 rm -f "$CHOICE_TMP"
-                if [ $orc -eq 0 ] && [ -n "$oval" ]; then
+                [ $orc -eq 1 ] && exit 0
+                    if [ -n "$oval" ] && [ "$oval" != "__BACK__" ] && [ "$oval" != "Back" ]; then
                     if [ "$oval" = "0" ] && [ "$CURRENT_GFX" != "anime" ]; then
                         del_cfg_key "NFSU2_OUTLINE"
                     else
@@ -1262,22 +1293,24 @@ menu_cartoon_style() {
                     --backtitle "NFSU2 Settings | Outline Width: $OUTLINE_WIDTH_LABEL" \
                     --title "Outline Width" \
                     --no-tags \
-                    --ok-label "Apply" \
-                    --cancel-label "Back" \
+                    --ok-label "OK" \
+                    --cancel-label "Exit" \
                     --default-item "$CURRENT_OUTLINE_WIDTH" \
                     --menu "\nLine thickness for Car Hull & Car Stencil (R2+A in-game):" \
-                    15 62 5 \
+                    16 62 6 \
                     "1" "1 - Thin   (Hull 0.024 / Stencil 0.75px)" \
                     "2" "2 - Fine   (Hull 0.036 / Stencil 1.00px)" \
                     "3" "3 - Normal (Hull 0.052 / Stencil 1.25px, Default)" \
                     "4" "4 - Thick  (Hull 0.070 / Stencil 1.65px)" \
                     "5" "5 - Bold   (Hull 0.090 / Stencil 2.10px)" \
+                    "__BACK__" "Back" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
                 local wrc=$?
                 local wval
                 wval=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
                 rm -f "$CHOICE_TMP"
-                if [ $wrc -eq 0 ] && [ -n "$wval" ]; then
+                [ $wrc -eq 1 ] && exit 0
+                    if [ -n "$wval" ] && [ "$wval" != "__BACK__" ] && [ "$wval" != "Back" ]; then
                     if [ "$wval" = "3" ]; then
                         del_cfg_key "NFSU2_OUTLINE_WIDTH"
                     else
@@ -1313,15 +1346,16 @@ do_select_car_detail() {
             --backtitle "NFSU2 Settings | ${title}: ${lbl_cur}" \
             --title "$title" \
             --no-tags \
-            --ok-label "Apply" \
-            --cancel-label "Back" \
+            --ok-label "OK" \
+            --cancel-label "Exit" \
             --default-item "$cur" \
             --menu "\nCurrent: ${lbl_cur}\n(Player car always stays full detail)" \
-            14 60 4 \
+            15 60 5 \
             "0"  "Full (Default)" \
             "60" "Medium LOD (60px, no FX)" \
             "30" "Low LOD (30px, complete car)" \
             "15" "Lowest LOD (15px, fastest)" \
+            "__BACK__" "Back" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
     elif [ "$target" = "player" ]; then
         title="Player Car Detail"
@@ -1334,15 +1368,16 @@ do_select_car_detail() {
             --backtitle "NFSU2 Settings | ${title}: ${lbl_cur}" \
             --title "$title" \
             --no-tags \
-            --ok-label "Apply" \
-            --cancel-label "Back" \
+            --ok-label "OK" \
+            --cancel-label "Exit" \
             --default-item "$cur" \
             --menu "\nCurrent: ${lbl_cur}\n(Garage/Customization always stays Full)" \
-            14 60 4 \
+            15 60 5 \
             "0"  "Full (Default)" \
             "60" "Medium LOD (60px)" \
             "30" "Low LOD (30px)" \
             "15" "Lowest LOD (15px, fastest)" \
+            "__BACK__" "Back" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
     else
         title="Traffic Car Detail"
@@ -1356,13 +1391,14 @@ do_select_car_detail() {
             --backtitle "NFSU2 Settings | ${title}: ${lbl_cur}" \
             --title "$title" \
             --no-tags \
-            --ok-label "Apply" \
-            --cancel-label "Back" \
+            --ok-label "OK" \
+            --cancel-label "Exit" \
             --default-item "$cur" \
             --menu "\nCurrent: ${lbl_cur}\n(Player car always stays full detail)" \
-            12 58 2 \
+            13 58 3 \
             "0" "Full (Default)" \
             "6" "Optimized (All 4 wheels, no FX)" \
+            "__BACK__" "Back" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
     fi
 
@@ -1370,7 +1406,8 @@ do_select_car_detail() {
     local val
     val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
+    [ $rc -eq 1 ] && exit 0
+    ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return
 
     set_cfg_key "$key_m" "$val"
     [ -n "$key_d" ] && set_cfg_key "$key_d" "0"
@@ -1415,17 +1452,17 @@ menu_ai_detail() {
             --backtitle "NFSU2 Settings | AI Racer Detail" \
             --title "AI Racer Detail (Front-Priority)" \
             --default-item "$LAST" \
-            --ok-label "Select" \
-            --extra-button --extra-label "Back" \
+            --ok-label "OK" \
             --cancel-label "Exit" \
             --menu "\nNearest front AI cars use Near LOD; others/behind use Far LOD:" \
-            16 64 6 \
+            17 64 7 \
             "Near LOD"        "$a_near" \
             "Near Count"      "$a_cnt" \
             "Near Distance"   "$a_dist" \
             "Far/Behind LOD"  "$a_far" \
             "AI Shadow"       "$a_sh" \
             "AI Reflection"   "$a_rf" \
+            "Back" "" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local rc=$?
@@ -1443,76 +1480,86 @@ menu_ai_detail() {
                 ;;
             "Near Count")
                 dialog --backtitle "NFSU2 Settings" --title "AI Near Count (In Front)" \
-                    --no-tags --ok-label "Apply" --cancel-label "Back" \
+                    --no-tags --ok-label "OK" --cancel-label "Exit" \
                     --default-item "${CURRENT_AI_HI_CNT:--1}" \
                     --menu "\nMax nearest AI cars IN FRONT allowed Near LOD:" \
-                    15 58 6 \
+                    16 58 7 \
                     "-1" "Off (All AI use Near LOD)" \
                     "0"  "0 cars (All AI use Far LOD)" \
                     "1"  "1 car (Fastest + hero rival)" \
                     "2"  "2 cars (Balanced)" \
                     "3"  "3 cars" \
                     "4"  "4 cars" \
+                    "__BACK__" "Back" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
                 rc=$?; val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n'); rm -f "$CHOICE_TMP"
-                if [ $rc -eq 0 ] && [ -n "$val" ]; then
+                [ $rc -eq 1 ] && exit 0
+                if [ -n "$val" ] && [ "$val" != "__BACK__" ] && [ "$val" != "Back" ]; then
                     if [ "$val" = "-1" ]; then del_cfg_key "NFSU2_AI_HI_LOD_COUNT"
                     else set_cfg_key "NFSU2_AI_HI_LOD_COUNT" "$val"; fi
                 fi
                 ;;
             "Near Distance")
                 dialog --backtitle "NFSU2 Settings" --title "AI Near Distance" \
-                    --no-tags --ok-label "Apply" --cancel-label "Back" \
+                    --no-tags --ok-label "OK" --cancel-label "Exit" \
                     --default-item "${CURRENT_AI_HI_DIST:-10}" \
                     --menu "\nMax distance ahead of player for Near LOD:" \
-                    14 58 5 \
+                    15 58 6 \
                     "5"  "5 m (Very short)" \
                     "10" "10 m (Recommended)" \
                     "15" "15 m" \
                     "20" "20 m" \
                     "30" "30 m" \
+                    "__BACK__" "Back" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
                 rc=$?; val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n'); rm -f "$CHOICE_TMP"
-                [ $rc -eq 0 ] && [ -n "$val" ] && set_cfg_key "NFSU2_AI_HI_LOD_DIST" "$val"
+                [ $rc -eq 1 ] && exit 0
+                [ -n "$val" ] && [ "$val" != "__BACK__" ] && [ "$val" != "Back" ] && set_cfg_key "NFSU2_AI_HI_LOD_DIST" "$val"
                 ;;
             "Far/Behind LOD")
                 dialog --backtitle "NFSU2 Settings" --title "AI Far / Behind LOD" \
-                    --no-tags --ok-label "Apply" --cancel-label "Back" \
+                    --no-tags --ok-label "OK" --cancel-label "Exit" \
                     --default-item "${CURRENT_AI_FAR_PX:-15}" \
                     --menu "\nLOD for AI cars behind player or beyond distance:" \
-                    13 58 4 \
+                    14 58 5 \
                     "15" "Lowest LOD (15px, fastest)" \
                     "30" "Low LOD (30px)" \
                     "60" "Medium LOD (60px)" \
                     "0"  "Full (Default)" \
+                    "__BACK__" "Back" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
                 rc=$?; val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n'); rm -f "$CHOICE_TMP"
-                [ $rc -eq 0 ] && [ -n "$val" ] && set_cfg_key "NFSU2_AI_FAR_LOD_PX" "$val"
+                [ $rc -eq 1 ] && exit 0
+                [ -n "$val" ] && [ "$val" != "__BACK__" ] && [ "$val" != "Back" ] && set_cfg_key "NFSU2_AI_FAR_LOD_PX" "$val"
                 ;;
             "AI Shadow")
                 dialog --backtitle "NFSU2 Settings" --title "AI Car Shadow" \
-                    --no-tags --ok-label "Apply" --cancel-label "Back" \
+                    --no-tags --ok-label "OK" --cancel-label "Exit" \
                     --default-item "${CURRENT_AI_SHADOW:-0}" \
                     --menu "\nToggle shadow for AI cars (player stays full):" \
-                    11 54 2 \
+                    12 54 3 \
                     "0" "Off (Faster)" \
                     "1" "On" \
+                    "__BACK__" "Back" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
                 rc=$?; val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n'); rm -f "$CHOICE_TMP"
-                [ $rc -eq 0 ] && [ -n "$val" ] && set_cfg_key "NFSU2_AI_SHADOW" "$val"
+                [ $rc -eq 1 ] && exit 0
+                [ -n "$val" ] && [ "$val" != "__BACK__" ] && [ "$val" != "Back" ] && set_cfg_key "NFSU2_AI_SHADOW" "$val"
                 ;;
             "AI Reflection")
                 dialog --backtitle "NFSU2 Settings" --title "AI Car Reflection" \
-                    --no-tags --ok-label "Apply" --cancel-label "Back" \
+                    --no-tags --ok-label "OK" --cancel-label "Exit" \
                     --default-item "${CURRENT_AI_REFLECT:-0}" \
                     --menu "\nToggle reflection for AI cars (player stays full):" \
-                    12 54 3 \
+                    13 54 4 \
                     "0"   "Off (Faster)" \
                     "low" "Low" \
                     "1"   "On" \
+                    "__BACK__" "Back" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
                 rc=$?; val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n'); rm -f "$CHOICE_TMP"
-                [ $rc -eq 0 ] && [ -n "$val" ] && set_cfg_key "NFSU2_AI_REFLECT" "$val"
+                [ $rc -eq 1 ] && exit 0
+                [ -n "$val" ] && [ "$val" != "__BACK__" ] && [ "$val" != "Back" ] && set_cfg_key "NFSU2_AI_REFLECT" "$val"
                 ;;
         esac
     done
@@ -1575,11 +1622,10 @@ menu_particles() {
             --backtitle "NFSU2 Settings | Particles | $NFSU2_DIR" \
             --title "Particle System Settings" \
             --default-item "$LAST" \
-            --ok-label "Select" \
-            --extra-button --extra-label "Back" \
+            --ok-label "OK" \
             --cancel-label "Exit" \
             --menu "\nTune particle density, cap, rain & GLES VBO streaming:" \
-            22 64 15 \
+            21 64 12 \
             "Preset"           "${PART_LABEL}" \
             "Smoke Style"      "${p_style}" \
             "Density %"        "${p_dens}" \
@@ -1600,13 +1646,15 @@ menu_particles() {
             "Always-On Bypass" "${p_alw}" \
             "VBO Stream Mode"  "${p_vbo}" \
             "Reset Defaults"   "Clear overrides" \
+            "Back" "" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
         local RET=$?
         [ $RET -eq 1 ] && exit 0
         local CH
         CH=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
         rm -f "$CHOICE_TMP"
-        if [ $RET -ne 0 ] || [ -z "$CH" ]; then
+        [ $RET -eq 1 ] && exit 0
+        if [ -z "$CH" ] || [ "$CH" = "__BACK__" ] || [ "$CH" = "Back" ]; then
             break
         fi
         LAST="$CH"
@@ -1614,7 +1662,7 @@ menu_particles() {
         case "$CH" in
             "Preset")
                 dialog --backtitle "NFSU2 Settings" --title "Particle Preset" \
-                    --default-item "$CURRENT_PART_PRESET" --ok-label "Save" --cancel-label "Back" \
+                    --default-item "$CURRENT_PART_PRESET" --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nSelect particle preset:" 16 60 6 \
                     "off"    "Off (0% - fastest)" \
                     "low"    "Low (35%, max 8/f, rain off)" \
@@ -1622,9 +1670,11 @@ menu_particles() {
                     "high"   "High (80%, max 32/f, rain on)" \
                     "full"   "Full (100%, unlimited, rain on)" \
                     "custom" "Custom (use overrides below)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     if [ -n "$VAL" ]; then
                         set_cfg_key "NFSU2_PARTICLES_PRESET" "$VAL"
                         if [ "$VAL" != "custom" ]; then
@@ -1648,60 +1698,68 @@ menu_particles() {
                 ;;
             "Density %")
                 dialog --backtitle "NFSU2 Settings" --title "Particle Density" \
-                    --ok-label "Save" --cancel-label "Back" \
+                    --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nPercentage of emitters kept per frame:" 16 56 7 \
                     "100" "100% (Full)" "80" "80% (High)" "60" "60% (Medium)" \
                     "50" "50% (Half)" "35" "35% (Low)" "20" "20% (Minimal)" "0" "0% (None)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_DENSITY" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Max / Frame")
                 dialog --backtitle "NFSU2 Settings" --title "Max Emitters / Frame" \
-                    --ok-label "Save" --cancel-label "Back" \
+                    --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nCap emitters per frame (prevents FPS spikes):" 16 56 7 \
                     "0" "Unlimited" "64" "64 / frame" "32" "32 / frame" \
                     "16" "16 / frame" "12" "12 / frame" "8" "8 / frame" "4" "4 / frame" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_MAX_FRAME" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Max Quads / f")
                 dialog --backtitle "NFSU2 Settings" --title "Max Quads / Frame" \
-                    --ok-label "Save" --cancel-label "Back" \
+                    --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nCap particle quad draws (sub_005C0AE0):" 15 56 6 \
                     "0" "Unlimited" "120" "120 / frame" "80" "80 (High)" \
                     "48" "48 (Medium)" "24" "24 (Low)" "12" "12 / frame" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_MAX_QUADS" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Quad Batch Mode")
                 dialog --backtitle "NFSU2 Settings" --title "Quad Batch Mode" \
-                    --default-item "$CURRENT_PART_BATCH" --ok-label "Save" --cancel-label "Back" \
+                    --default-item "$CURRENT_PART_BATCH" --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nCoalesce sub_005C0AE0 particle quad batches:" 13 58 3 \
                     "0" "Passthrough (default)" \
                     "1" "Adjacent Coalesce" \
                     "2" "Sort + Merge (experimental)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_BATCH" "$VAL"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Particle Scale")
                 dialog --backtitle "NFSU2 Settings" --title "Particle Scale" \
-                    --default-item "$CURRENT_PART_SCALE" --ok-label "Save" --cancel-label "Back" \
+                    --default-item "$CURRENT_PART_SCALE" --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nParticle quad size (% of original):" 16 56 7 \
                     "75"  "75% (Smaller)" \
                     "100" "100% (Original)" \
@@ -1710,24 +1768,28 @@ menu_particles() {
                     "160" "160% (Large)" \
                     "200" "200% (Huge - more overdraw)" \
                     "250" "250% (Max)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_SCALE" "$VAL"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Smoke Style")
                 dialog --backtitle "NFSU2 Settings" --title "Smoke / Overdraw Style" \
-                    --default-item "$CURRENT_PART_STYLE" --ok-label "Save" --cancel-label "Back" \
+                    --default-item "$CURRENT_PART_STYLE" --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nDoes not override Max Quads (mix freely):" 15 62 4 \
                     "soft"       "Soft (alpha 100%, near 0m, blend)" \
                     "dense"      "Dense (alpha 150%, near 1.5m, blend)" \
                     "opaque_ps1" "Opaque PS1 (alpha 150%, 1.5m, ref 40)" \
                     "custom"     "Custom (use overrides below)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     if [ -n "$VAL" ]; then
                         set_cfg_key "NFSU2_PARTICLES_STYLE" "$VAL"
                         if [ "$VAL" != "custom" ]; then
@@ -1741,7 +1803,7 @@ menu_particles() {
                 ;;
             "Alpha / Opacity")
                 dialog --backtitle "NFSU2 Settings" --title "Particle Alpha Boost" \
-                    --ok-label "Save" --cancel-label "Back" \
+                    --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nAlpha multiplier (pair with lower Max Quads):" 16 58 6 \
                     "100" "100% (Original)" \
                     "125" "125% (Slightly thicker)" \
@@ -1749,62 +1811,70 @@ menu_particles() {
                     "180" "180% (Very thick)" \
                     "220" "220% (Dense)" \
                     "300" "300% (Max solid alpha)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_ALPHA" "$VAL" && set_cfg_key "NFSU2_PARTICLES_STYLE" "custom"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Near-Cam Cull")
                 dialog --backtitle "NFSU2 Settings" --title "Near-Camera Cull" \
-                    --ok-label "Save" --cancel-label "Back" \
+                    --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nDrop huge smoke quads closer than distance:" 15 58 5 \
                     "0"   "Off (default)" \
                     "1.5" "1.5 m (lens only, keeps launch smoke)" \
                     "2.5" "2.5 m (balanced)" \
                     "3.5" "3.5 m (aggressive)" \
                     "5.0" "5.0 m (max)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_NEAR_CULL" "$VAL" && set_cfg_key "NFSU2_PARTICLES_STYLE" "custom"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Opaque Smoke")
                 dialog --backtitle "NFSU2 Settings" --title "Opaque Smoke (Alpha Test)" \
-                    --ok-label "Save" --cancel-label "Back" \
+                    --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nReplace smoke alpha-blend with Z-write cutout:" 15 60 5 \
                     "0"   "Off (soft blended smoke)" \
                     "25"  "On - Very full (ref 25)" \
                     "40"  "On - Balanced PS1 (ref 40)" \
                     "60"  "On - Crisp cutout (ref 60)" \
                     "90"  "On - Sparse cutout (ref 90)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_OPAQUE" "$VAL" && set_cfg_key "NFSU2_PARTICLES_STYLE" "custom"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Bot Particles")
                 dialog --backtitle "NFSU2 Settings" --title "Bot / AI Particles" \
-                    --default-item "$CURRENT_PART_AI" --ok-label "Save" --cancel-label "Back" \
+                    --default-item "$CURRENT_PART_AI" --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nThrottle non-player emitters (keeps player car 100%):" 13 60 3 \
                     "on"   "On (all bot particles)" \
                     "half" "Half (50% bot particles)" \
                     "off"  "Off (player car only)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_AI" "$VAL"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Bot Part Dist")
                 dialog --backtitle "NFSU2 Settings" --title "Bot Particle Cull Distance" \
-                    --default-item "$CURRENT_PART_AI_DIST" --ok-label "Save" --cancel-label "Back" \
+                    --default-item "$CURRENT_PART_AI_DIST" --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nDrop bot/distant emitters beyond distance:" 16 58 6 \
                     "0"  "Off (unlimited)" \
                     "15" "15 m (very aggressive)" \
@@ -1812,28 +1882,32 @@ menu_particles() {
                     "30" "30 m (balanced)" \
                     "45" "45 m (far only)" \
                     "60" "60 m (very far)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_AI_DIST" "$VAL"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Rain Effect")
                 dialog --backtitle "NFSU2 Settings" --title "Rain Effect" \
-                    --ok-label "Save" --cancel-label "Back" \
+                    --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nToggle rain particle pass (sub_0061EEA0):" 12 52 2 \
                     "1" "On" "0" "Off" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_RAIN" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Rain Density %")
                 dialog --backtitle "NFSU2 Settings" --title "Rain Density" \
-                    --default-item "${CURRENT_RAIN_DENS:-30}" --ok-label "Save" --cancel-label "Back" \
+                    --default-item "${CURRENT_RAIN_DENS:-30}" --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nActive rain drops (% of 400):" 16 56 7 \
                     "100" "100% (400 drops - PC default)" \
                     "75"  "75%  (300 drops)" \
@@ -1842,77 +1916,89 @@ menu_particles() {
                     "30"  "30%  (120 drops - R36H 30 FPS)" \
                     "20"  "20%  (80 drops - lightest)" \
                     "0"   "0%   (Off)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_RAIN_DENSITY" "$VAL"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Force Rain")
                 dialog --backtitle "NFSU2 Settings" --title "Force Rain" \
-                    --default-item "${CURRENT_FORCE_RAIN:-0}" --ok-label "Save" --cancel-label "Back" \
+                    --default-item "${CURRENT_FORCE_RAIN:-0}" --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nForce rain on regardless of weather:" 12 56 2 \
                     "0" "Off (normal weather)" \
                     "1" "On  (always rain)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_FORCE_RAIN" "$VAL"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Lens Drop Rate")
                 dialog --backtitle "NFSU2 Settings" --title "Lens Drop Refraction Rate" \
-                    --default-item "${CURRENT_STRETCH_RATE:-4}" --ok-label "Save" --cancel-label "Back" \
+                    --default-item "${CURRENT_STRETCH_RATE:-4}" --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nScreen copy refresh rate for glass drops:" 15 58 5 \
                     "1" "Every frame (heaviest)" \
                     "2" "Every 2nd frame (15 Hz)" \
                     "3" "Every 3rd frame (10 Hz)" \
                     "4" "Every 4th frame (recommended)" \
                     "6" "Every 6th frame (lightest)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_STRETCH_RECT" "1" && set_cfg_key "NFSU2_STRETCH_RATE" "$VAL"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Max Priority")
                 dialog --backtitle "NFSU2 Settings" --title "Max Emitter Priority" \
-                    --ok-label "Save" --cancel-label "Back" \
+                    --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nAllow emitters up to priority level (0..3):" 14 56 4 \
                     "3" "3 - All layers" "2" "2 - Skip level 3" \
                     "1" "1 - High only" "0" "0 - Critical only" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_PRIORITY" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "Always-On Bypass")
                 dialog --backtitle "NFSU2 Settings" --title "Always-On Bypass" \
-                    --ok-label "Save" --cancel-label "Back" \
+                    --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nAllow critical emitters to bypass thinning:" 12 56 2 \
                     "1" "On (default)" "0" "Off (throttle all)" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_PARTICLES_ALWAYSON" "$VAL" && set_cfg_key "NFSU2_PARTICLES_PRESET" "custom"
                 fi
                 rm -f "$CHOICE_TMP"
                 ;;
             "VBO Stream Mode")
                 dialog --backtitle "NFSU2 Settings" --title "GLES VBO Stream Mode" \
-                    --default-item "$CURRENT_VBO_STREAM" --ok-label "Save" --cancel-label "Back" \
+                    --default-item "$CURRENT_VBO_STREAM" --ok-label "OK" --cancel-label "Exit" \
                     --menu "\nDynamic vertex buffer upload path:" 13 58 3 \
                     "2" "Ring Buffer (fastest, recommended)" \
                     "1" "Orphan + MapBufferRange" \
                     "0" "Legacy glBufferSubData" \
+                    "Back" "" \
                     2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
-                if [ $? -eq 0 ]; then
-                    VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
+                _prc=$?; VAL=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n'); rm -f "$CHOICE_TMP"
+                [ $_prc -eq 1 ] && exit 0
+                if [ -n "$VAL" ] && [ "$VAL" != "__BACK__" ] && [ "$VAL" != "Back" ]; then
                     [ -n "$VAL" ] && set_cfg_key "NFSU2_VBO_STREAM" "$VAL"
                 fi
                 rm -f "$CHOICE_TMP"
@@ -1955,11 +2041,10 @@ menu_graphic() {
             --backtitle "NFSU2 Settings | Graphic | $NFSU2_DIR" \
             --title "Graphic Settings" \
             --default-item "$LAST_CHOICE" \
-            --ok-label "Select" \
-            --extra-button --extra-label "Back" \
+            --ok-label "OK" \
             --cancel-label "Exit" \
             --menu "\nRuntime-only settings (in-game Display options save automatically):" \
-            22 62 12 \
+            21 62 12 \
             "Graphics Profile"   "${GFX_LABEL}" \
             "Resolution"         "${SCALE_LABEL}" \
             "FPS Limit"          "${CURRENT_FPS} FPS" \
@@ -1972,6 +2057,7 @@ menu_graphic() {
             "AI Racer Detail"    "${AI_DETAIL_LABEL}" \
             "Traffic Car Detail" "${TRAF_DETAIL_LABEL}" \
             "Particle System"    "${PART_LABEL}" \
+            "Back" "" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local RET=$?
@@ -1980,7 +2066,8 @@ menu_graphic() {
         rm -f "$CHOICE_TMP"
 
         [ $RET -eq 1 ] && exit 0
-        if [ $RET -ne 0 ] || [ -z "$CHOICE" ]; then
+        [ $RET -eq 1 ] && exit 0
+        if [ -z "$CHOICE" ] || [ "$CHOICE" = "__BACK__" ] || [ "$CHOICE" = "Back" ]; then
             break
         fi
 
@@ -2167,19 +2254,24 @@ pick_button() {
     dialog \
         --backtitle "NFSU2 Settings | Controls | Setting: $title" \
         --title "Select Button for $title" \
-        --ok-label "Select" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --default-item "$current_val" \
         --menu "\nChoose button for $title:\n(Current: $current_val)" \
-        16 56 10 \
+        17 56 11 \
         "${BUTTON_LIST[@]}" \
+        "Back" "" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local ret=$?
     local chosen=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
 
-    if [ $ret -eq 0 ] && [ -n "$chosen" ]; then
+    if [ $ret -eq 1 ]; then
+        echo "$current_val"
+        return 2
+    fi
+    if [ -n "$chosen" ] && [ "$chosen" != "__BACK__" ] && [ "$chosen" != "Back" ]; then
         echo "$chosen"
         return 0
     fi
@@ -2192,8 +2284,11 @@ set_driving_button() {
     local title="$2"
     local current_val="$3"
 
-    local new_val=$(pick_button "$title" "$current_val")
-    if [ "$new_val" = "$current_val" ] || [ -z "$new_val" ]; then
+    local new_val
+    new_val=$(pick_button "$title" "$current_val")
+    local _pb_rc=$?
+    [ $_pb_rc -eq 2 ] && exit 0
+    if [ $_pb_rc -ne 0 ] || [ "$new_val" = "$current_val" ] || [ -z "$new_val" ]; then
         return
     fi
 
@@ -2229,11 +2324,10 @@ menu_customize_driving() {
         dialog \
             --backtitle "NFSU2 Settings | Controls | Custom" \
             --title "Customize Controls" \
-            --ok-label "Edit" \
-            --extra-button --extra-label "Back" \
+            --ok-label "OK" \
             --cancel-label "Exit" \
             --menu "\nSelect a driving function to reassign:\n" \
-            18 64 9 \
+            19 64 10 \
             "1" "Throttle / Accelerate     [$CFG_THROTTLE]" \
             "2" "Brake / Reverse           [$CFG_BRAKE]" \
             "3" "E-Brake / Handbrake       [$CFG_EBRAKE]" \
@@ -2243,6 +2337,7 @@ menu_customize_driving() {
             "7" "Look Back                 [$CFG_LOOK_BACK]" \
             "8" "Change Camera             [$CFG_CAMERA]" \
             "9" "Reset Car                 [$CFG_RESET_CAR]" \
+            "Back" "" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local ret=$?
@@ -2250,7 +2345,8 @@ menu_customize_driving() {
         rm -f "$CHOICE_TMP"
 
         [ $ret -eq 1 ] && exit 0
-        if [ $ret -ne 0 ] || [ -z "$sel" ]; then
+        [ $ret -eq 1 ] && exit 0
+        if [ -z "$sel" ] || [ "$sel" = "__BACK__" ] || [ "$sel" = "Back" ]; then
             break
         fi
 
@@ -2404,17 +2500,19 @@ menu_reset_save() {
     dialog \
         --backtitle "NFSU2 Settings | Controls | Reset Save" \
         --title "Reset Save Controls" \
-        --ok-label "Reset" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --menu "\nSelect a profile to reset in-game controls to default\n(Career progress, cars & cash are 100% preserved):" \
-        16 62 6 \
+        17 62 7 \
         "${menu_items[@]}" \
+        "Back" "" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
     local ret=$?
     local sel=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
 
-    if [ $ret -ne 0 ] || [ -z "$sel" ]; then
+    [ $ret -eq 1 ] && exit 0
+    if [ -z "$sel" ] || [ "$sel" = "__BACK__" ] || [ "$sel" = "Back" ]; then
         return 1
     fi
 
@@ -2460,13 +2558,13 @@ menu_reset() {
         dialog \
             --backtitle "NFSU2 Settings | Controls | Reset" \
             --title "Reset Controls" \
-            --ok-label "Select" \
-            --extra-button --extra-label "Back" \
+            --ok-label "OK" \
             --cancel-label "Exit" \
             --menu "\nSelect what you want to reset to default:\n" \
-            12 58 2 \
+            13 58 3 \
             "1" "Config  (controls.cfg & nfsu2.cfg)" \
             "2" "Save    (In-game save bindings + backup)" \
+            "Back" "" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local ret=$?
@@ -2474,7 +2572,8 @@ menu_reset() {
         rm -f "$CHOICE_TMP"
 
         [ $ret -eq 1 ] && exit 0
-        if [ $ret -ne 0 ] || [ -z "$sel" ]; then
+        [ $ret -eq 1 ] && exit 0
+        if [ -z "$sel" ] || [ "$sel" = "__BACK__" ] || [ "$sel" = "Back" ]; then
             break
         fi
 
@@ -2495,15 +2594,15 @@ menu_controls() {
             --backtitle "NFSU2 Settings | Controls | $NFSU2_DIR" \
             --title "Controls" \
             --default-item "$LAST_CHOICE" \
-            --ok-label "Select" \
-            --extra-button --extra-label "Back" \
+            --ok-label "OK" \
             --cancel-label "Exit" \
             --menu "\nActive Preset: $CFG_PRESET" \
-            12 54 4 \
+            13 54 5 \
             "1" "PS2 Classic" \
             "2" "Modern Trigger" \
             "3" "Custom" \
             "4" "Reset" \
+            "Back" "" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local RET=$?
@@ -2512,7 +2611,8 @@ menu_controls() {
         rm -f "$CHOICE_TMP"
 
         [ $RET -eq 1 ] && exit 0
-        if [ $RET -ne 0 ] || [ -z "$CHOICE" ]; then
+        [ $RET -eq 1 ] && exit 0
+        if [ -z "$CHOICE" ] || [ "$CHOICE" = "__BACK__" ] || [ "$CHOICE" = "Back" ]; then
             break
         fi
 
@@ -2587,26 +2687,19 @@ thai_scan_status() {
         *) CURRENT_ATTRACT="auto"; ATTRACT_LABEL="Auto" ;;
     esac
 
-    # Check Fast Boot / Intro Status
-    FAST_BOOT_ACTIVE=0
-    HAS_ANY_INTRO=0
-    for f in "${INTRO_FILES[@]}"; do
-        if [ -f "$MOVIES_DIR/$f" ] || [ -f "$MOVIES_DIR/_$f" ]; then
-            HAS_ANY_INTRO=1
-            break
-        fi
-    done
-
-    if [ "$HAS_ANY_INTRO" -eq 0 ]; then
-        INTRO_STATUS="Deleted"
-        FAST_BOOT_ACTIVE=1
-    elif [ -f "$MOVIES_DIR/_FMVOpening.vp6" ] || [ ! -f "$MOVIES_DIR/FMVOpening.vp6" ]; then
-        INTRO_STATUS="Skipped"
-        FAST_BOOT_ACTIVE=1
-    else
-        INTRO_STATUS="Normal"
-        FAST_BOOT_ACTIVE=0
-    fi
+    # Check Fast Boot / Intro Status via NFSU2_SKIP_INTRO in nfsu2.cfg
+    CURRENT_SKIP_INTRO="$(read_cfg_key "NFSU2_SKIP_INTRO")"
+    case "$CURRENT_SKIP_INTRO" in
+        1)
+            INTRO_STATUS="Skipped"
+            FAST_BOOT_ACTIVE=1
+            ;;
+        *)
+            CURRENT_SKIP_INTRO="0"
+            INTRO_STATUS="Normal"
+            FAST_BOOT_ACTIVE=0
+            ;;
+    esac
 }
 
 # ------------------------------------------------------------------------------
@@ -2621,14 +2714,14 @@ ask_yesno_menu() {
     local ret choice
     if [ "$def" = "no" ]; then
         dialog --backtitle "NFSU2 Settings" --title "$title" \
-            --ok-label "Select" --cancel-label "Exit" --default-item "no" \
+            --ok-label "OK" --cancel-label "Exit" --default-item "no" \
             --menu "$prompt" "$h" "$w" 2 \
             "no" "$no_lbl" \
             "yes" "$yes_lbl" \
             2> "$tmp" < "$DIALOG_IN" > "$DIALOG_OUT"
     else
         dialog --backtitle "NFSU2 Settings" --title "$title" \
-            --ok-label "Select" --cancel-label "Exit" --default-item "yes" \
+            --ok-label "OK" --cancel-label "Exit" --default-item "yes" \
             --menu "$prompt" "$h" "$w" 2 \
             "yes" "$yes_lbl" \
             "no" "$no_lbl" \
@@ -3307,18 +3400,20 @@ do_select_language() {
         --title "Select Language" \
         --no-tags \
         --default-item "$CURRENT_LANG" \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --menu "\nCurrent: ${CURRENT_LANG}\nChoose in-game language:" \
         $((count + 9)) 52 "$count" \
         "${items[@]}" \
+        "__BACK__" "Back" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local rc=$?
     local val
     val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
+    [ $rc -eq 1 ] && exit 0
+    ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return
 
     set_cfg_key "NFSU2_LANG" "$val"
     dialog --backtitle "NFSU2 Settings | Language" --title "Language Updated" \
@@ -3336,20 +3431,22 @@ do_toggle_subtitles() {
         --title "Subtitles" \
         --no-tags \
         --default-item "$cur" \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --menu "\nCurrent: ${SUB_LABEL}\nSubtitle mode (v10 runtime):" \
-        13 52 3 \
+        14 52 4 \
         "1"    "On (all languages)" \
         "0"    "Off" \
         "auto" "Auto (on for Thai)" \
+        "__BACK__" "Back" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local rc=$?
     local val
     val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
+    [ $rc -eq 1 ] && exit 0
+    ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return
 
     if [ "$val" = "auto" ]; then
         del_cfg_key "NFSU2_SUBTITLES"
@@ -3393,12 +3490,12 @@ menu_language() {
             --backtitle "NFSU2 Settings | Language | $NFSU2_DIR" \
             --title "Language" \
             --default-item "$LAST_CHOICE" \
-            --ok-label "Select" \
-            --extra-button --extra-label "Back" \
+            --ok-label "OK" \
             --cancel-label "Exit" \
             --menu "\nChoose language option:" \
             $((count + 9)) 58 "$count" \
             "${display[@]}" \
+            "Back" "" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local RET=$?
@@ -3407,7 +3504,8 @@ menu_language() {
         rm -f "$CHOICE_TMP"
 
         [ $RET -eq 1 ] && exit 0
-        if [ $RET -ne 0 ] || [ -z "$CHOICE" ]; then
+        [ $RET -eq 1 ] && exit 0
+        if [ -z "$CHOICE" ] || [ "$CHOICE" = "__BACK__" ] || [ "$CHOICE" = "Back" ]; then
             break
         fi
 
@@ -3423,6 +3521,37 @@ menu_language() {
     done
 }
 
+do_select_intro_movies() {
+    thai_scan_status
+    dialog \
+        --backtitle "NFSU2 Settings | Other" \
+        --title "Intro Movies" \
+        --no-tags \
+        --default-item "$CURRENT_SKIP_INTRO" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
+        --menu "\nCurrent: ${INTRO_STATUS}\nSkip intro videos (EA/THX/Opening/PSA):" \
+        13 58 3 \
+        "1" "Skip (Fast Boot)" \
+        "0" "Normal (Play intro movies)" \
+        "__BACK__" "Back" \
+        2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
+
+    local rc=$?
+    local val
+    val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
+    rm -f "$CHOICE_TMP"
+    [ $rc -eq 1 ] && exit 0
+    ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return
+
+    set_cfg_key "NFSU2_SKIP_INTRO" "$val"
+    local label="Normal"
+    [ "$val" = "1" ] && label="Skipped"
+    dialog --backtitle "NFSU2 Settings | Other" --title "Intro Movies Updated" \
+        --msgbox "\n  [OK] Intro Movies set to: ${label}\n  (NFSU2_SKIP_INTRO=${val})\n\n  Press A or Enter to continue." \
+        10 52 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
+}
+
 do_select_attract_mode() {
     thai_scan_status
     dialog \
@@ -3430,20 +3559,22 @@ do_select_attract_mode() {
         --title "Title Attract Mode" \
         --no-tags \
         --default-item "$CURRENT_ATTRACT" \
-        --ok-label "Apply" \
-        --cancel-label "Back" \
+        --ok-label "OK" \
+        --cancel-label "Exit" \
         --menu "\nCurrent: ${ATTRACT_LABEL}\n30s Title Screen attract mode:" \
-        13 56 3 \
+        14 56 4 \
         "auto" "Auto (off when intro skipped)" \
         "0"    "Always Off" \
         "1"    "Always On" \
+        "__BACK__" "Back" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     local rc=$?
     local val
     val=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d ' "\r\n')
     rm -f "$CHOICE_TMP"
-    [ $rc -ne 0 ] || [ -z "$val" ] && return
+    [ $rc -eq 1 ] && exit 0
+    ( [ -z "$val" ] || [ "$val" = "__BACK__" ] || [ "$val" = "Back" ] ) && return
 
     set_cfg_key "NFSU2_ATTRACT_MODE" "$val"
     dialog --backtitle "NFSU2 Settings | Other" --title "Attract Mode Updated" \
@@ -3460,13 +3591,13 @@ menu_other() {
             --backtitle "NFSU2 Settings | Other | $NFSU2_DIR" \
             --title "Other Settings" \
             --default-item "$LAST_CHOICE" \
-            --ok-label "Select" \
-            --extra-button --extra-label "Back" \
+            --ok-label "OK" \
             --cancel-label "Exit" \
             --menu "\nChoose an option:" \
-            12 58 2 \
+            13 58 3 \
             "Intro Movies"       "$INTRO_STATUS" \
             "Title Attract Mode" "$ATTRACT_LABEL" \
+            "Back" "" \
             2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
         local RET=$?
@@ -3475,7 +3606,8 @@ menu_other() {
         rm -f "$CHOICE_TMP"
 
         [ $RET -eq 1 ] && exit 0
-        if [ $RET -ne 0 ] || [ -z "$CHOICE" ]; then
+        [ $RET -eq 1 ] && exit 0
+        if [ -z "$CHOICE" ] || [ "$CHOICE" = "__BACK__" ] || [ "$CHOICE" = "Back" ]; then
             break
         fi
 
@@ -3483,15 +3615,7 @@ menu_other() {
 
         case "$CHOICE" in
             "Intro Movies")
-                if [ "$INTRO_STATUS" = "Skipped" ]; then
-                    do_restore_intro
-                elif [ "$INTRO_STATUS" = "Deleted" ]; then
-                    dialog --backtitle "NFSU2 Settings | Other" --title "Notice" \
-                        --msgbox "\n  [i] Intro videos were permanently deleted from storage.\n\n  Fast Boot remains permanently active.\n\n  Press A or Enter to continue." \
-                        10 62 < "$DIALOG_IN" > "$DIALOG_OUT" 2>/dev/null
-                else
-                    do_skip_intro
-                fi
+                do_select_intro_movies
                 ;;
             "Title Attract Mode")
                 do_select_attract_mode
@@ -3520,27 +3644,30 @@ while true; do
         --backtitle "NFSU2 Settings | $NFSU2_DIR" \
         --title "NFSU2 Settings v1.0" \
         --default-item "$LAST_MAIN" \
-        --ok-label "Select" \
+        --ok-label "OK" \
         --cancel-label "Exit" \
         --menu "\nSelect a category:" \
-        14 62 4 \
+        15 62 5 \
         "Graphic"  "$SUMMARY_GFX" \
         "Controls" "$SUMMARY_CTRL" \
         "Language" "$SUMMARY_LANG" \
         "Other"    "$SUMMARY_OTHER" \
+        "Exit"     "" \
         2> "$CHOICE_TMP" < "$DIALOG_IN" > "$DIALOG_OUT"
 
     RET=$?
     CHOICE=$(cat "$CHOICE_TMP" 2>/dev/null | tr -d '"\r\n')
     rm -f "$CHOICE_TMP"
 
-    if [ $RET -ne 0 ] || [ -z "$CHOICE" ]; then
+    [ $RET -ne 0 ] && exit 0
+    if [ -z "$CHOICE" ] || [ "$CHOICE" = "__BACK__" ] || [ "$CHOICE" = "Back" ]; then
         break
     fi
 
     LAST_MAIN="$CHOICE"
 
     case "$CHOICE" in
+        "Exit")     exit 0 ;;
         "Graphic")  menu_graphic ;;
         "Controls") menu_controls ;;
         "Language") menu_language ;;
